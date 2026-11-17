@@ -164,7 +164,7 @@ class StockMove(models.Model):
         perpetual company triggered from a periodic one got the periodic answer, and the
         other way round."""
         return self.browse().union(
-            *(
+            (
                 moves.with_company(company).filtered(lambda move: move.product_id.valuation == "real_time")
                 for company, moves in self.grouped("company_id").items()
             )
@@ -181,6 +181,7 @@ class StockMove(models.Model):
                     "field": "sale_line_id",
                     "line_table": "sale_order_line",
                     "delivered_field": "qty_delivered",
+                    "uom_field": "product_uom_id",
                     "partner_usage": "customer",
                     "forward_location": "location_dest_id",
                     "backward_location": "location_id",
@@ -206,6 +207,7 @@ class StockMove(models.Model):
                     "field": "purchase_line_id",
                     "line_table": "purchase_order_line",
                     "delivered_field": "qty_received",
+                    "uom_field": "uom_id",
                     "partner_usage": "supplier",
                     "forward_location": "location_id",
                     "backward_location": "location_dest_id",
@@ -267,11 +269,11 @@ class StockMove(models.Model):
         self.env["stock.location"].flush_model(["usage"])
         self.env["account.move"].flush_model(["state", "date", "move_type"])
         self.env["account.move.line"].flush_model(["move_id", "quantity", "product_uom_id"])
-        move_fields = ["state", "date", "product_id", "quantity", "product_uom", "location_id", "location_dest_id"]
+        move_fields = ["state", "date", "product_id", "quantity", "uom_id", "location_id", "location_dest_id"]
         for spec in specs:
             move_fields.append(spec["field"])
             OrderLine = self.env[self._fields[spec["field"]].comodel_name]
-            line_fields = ["product_id", "product_uom_id", spec["delivered_field"]]
+            line_fields = ["product_id", spec["uom_field"], spec["delivered_field"]]
             if OrderLine._fields["invoice_lines"].type == "many2many":
                 line_fields.append("invoice_lines")
             OrderLine.flush_model(line_fields)
@@ -312,7 +314,8 @@ class StockMove(models.Model):
             line_id: {"product_id": product_id, "uom_id": uom_id, "delivered": delivered or 0.0}
             for line_id, product_id, uom_id, delivered in self.env.execute_query(
                 SQL(
-                    "SELECT id, product_id, product_uom_id, %s FROM %s WHERE id = ANY(%s)",
+                    "SELECT id, product_id, %s, %s FROM %s WHERE id = ANY(%s)",
+                    SQL.identifier(spec["uom_field"]),
                     SQL.identifier(spec["delivered_field"]),
                     SQL.identifier(spec["line_table"]),
                     line_ids,
@@ -323,7 +326,7 @@ class StockMove(models.Model):
         for move_id, line_id, product_id, quantity, uom_id, direction in self.env.execute_query(
             SQL(
                 """
-                SELECT move.id, move.%(field)s, move.product_id, move.quantity, move.product_uom,
+                SELECT move.id, move.%(field)s, move.product_id, move.quantity, move.uom_id,
                        CASE WHEN forward_location.usage = %(usage)s THEN 1
                             WHEN backward_location.usage = %(usage)s THEN -1
                             ELSE 0 END
@@ -483,7 +486,7 @@ class StockMove(models.Model):
         if self.product_id.with_company(self.company_id).cost_method == "standard":
             first_adjustment = self.sudo().product_value_ids.sorted(lambda pv: (pv.date, pv.id))[:1]
             if first_adjustment:
-                return first_adjustment.previous_value
+                return first_adjustment.old_value
         return self.value
 
     def _get_valuation_labels(self):
@@ -506,7 +509,7 @@ class StockMove(models.Model):
             "context": {**self.env.context, "default_move_ids": moves.ids},
         }
 
-    def _set_value(self, correction_quantity=None):
+    def _set_value(self, recompute_date=None, skip_check=False):
         """Do not revalue on invoicing the moves already valued in v18.
 
         Out of the box ``account.move._post`` calls ``_set_value`` on the invoice's
@@ -520,7 +523,7 @@ class StockMove(models.Model):
         moves = self
         if self.env.context.get("skip_migrated_stock_revaluation"):
             moves = self.filtered(lambda m: not (m.stock_valuation_migrated and (m.is_in or m.is_dropship)))
-        return super(StockMove, moves)._set_value(correction_quantity=correction_quantity)
+        return super(StockMove, moves)._set_value(recompute_date=recompute_date, skip_check=skip_check)
 
     def _get_migrated_valuation_counterpart_account(self):
         """Counterpart account of the valuation entry v18 left attached to
