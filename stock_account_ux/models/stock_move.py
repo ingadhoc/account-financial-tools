@@ -54,10 +54,12 @@ class StockMove(models.Model):
     all_account_move_ids = fields.Many2many(
         comodel_name="account.move",
         compute="_compute_all_account_move_ids",
+        compute_sudo=True,
         string="All Journal Entries",
     )
     account_move_count = fields.Integer(
         compute="_compute_all_account_move_ids",
+        compute_sudo=True,
         string="Journal Entries Count",
     )
 
@@ -467,16 +469,15 @@ class StockMove(models.Model):
     def _get_inventory_value(self):
         """What the move contributes to the inventory VALUATION: its ``value``.
 
-        This holds for the three costing methods, standard cost included: a normal receipt
-        of a standard cost product is already valued at the standard cost and not at what
-        was paid (checked on v19: 10 units at 5 with a standard of 10 leaves ``value`` =
-        100, not 50, and the price difference goes to its own account). There is no need
-        to rebuild the cost in force at the move's date.
+        This holds for the three costing methods. Under standard cost a purchase receipt
+        is valued at what was paid (the purchase order price, then the bill price), not at
+        the standard cost, as Odoo 20 does. There is no need to rebuild the cost in force
+        at the move's date.
 
         A manual adjustment (a ``product.value`` pointing at the move) is part of that
         value under AVCO/FIFO, where it does move the product valuation. Under standard
-        cost it does not: the inventory stays at quantity × standard cost, so the move
-        contributes what it was worth before its first adjustment.
+        cost it does not, so the move contributes what it was worth before its first
+        adjustment.
 
         Single home of this criterion, shared by the report's breakdown of the variation
         (Movement Type filter) and by the manual valuation of moves, so both measure the

@@ -1,7 +1,7 @@
 from unittest.mock import patch
 
 from odoo import Command, fields
-from odoo.tests import tagged
+from odoo.tests import new_test_user, tagged
 
 from .common import TestStockValuationUXCommon
 
@@ -433,3 +433,15 @@ class TestRelatedEntrySearch(TestStockValuationUXCommon):
         with patch.object(move_class, "_compute_related_account_move_id", _forbidden):
             self.env["stock.move"].search([("related_account_move_id", "=", False)])
             self.env["stock.move"].search([("related_account_move_id", "!=", False)])
+
+    def test_stock_user_opens_the_moves_lists(self):
+        """The Journal Entry column of the moves lists reads ``account_move_count``: a user
+        with Inventory only, who cannot read journal entries, still opens those lists."""
+        order, move = self._purchase_receipt(self.product_standard_auto)
+        order.action_create_invoice()
+        order.invoice_ids.invoice_date = fields.Date.today()
+        order.invoice_ids.action_post()
+        stock_user = new_test_user(self.env, login="stock_only_user", groups="stock.group_stock_user")
+        self.env.invalidate_all()
+        result = move.with_user(stock_user).web_read({"account_move_count": {}})
+        self.assertEqual(result[0]["account_move_count"], 1)
