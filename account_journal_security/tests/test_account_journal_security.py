@@ -78,6 +78,27 @@ class TestAccountJournalSecurity(common.TransactionCase):
             "Un usuario NO habilitado ve un diario restringido al registrar un pago",
         )
 
+    def test_journal_security_diario_por_defecto_y_sudo(self):
+        """La búsqueda con limit=1 (el diario por defecto al crear) excluye los diarios
+        donde el usuario no está habilitado, también cuando corre con sudo."""
+        user_allowed = self._create_account_user("journal_security_default_allowed")
+        user_restricted = self._create_account_user("journal_security_default_restricted")
+        self.company_bank_journal.write({"modification_user_ids": [(6, 0, [user_allowed.id])]})
+
+        for sudo in (False, True):
+            with self.subTest(sudo=sudo):
+                for user, expected in ((user_allowed, True), (user_restricted, False)):
+                    journals = self.env["account.journal"].with_user(user).with_company(self.first_company)
+                    if sudo:
+                        journals = journals.sudo()
+                    # Same lookup as a default journal on create
+                    found = journals.search([("id", "=", self.company_bank_journal.id)], limit=1)
+                    self.assertEqual(
+                        bool(found),
+                        expected,
+                        f"Diario por defecto mal filtrado para {user.login} (sudo={sudo})",
+                    )
+
     def test_journal_security_1(self):
         self.company_bank_journal.write(
             {"journal_restriction": "modification", "modification_user_ids": [(4, self.user_admin.id)]}

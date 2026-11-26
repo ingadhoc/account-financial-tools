@@ -88,53 +88,15 @@ class AccountJournal(models.Model):
         permiso ya que si no pueden ver los diarios termina dando errores en
         cualquier lugar que se use un campo related a algo del diario
         """
-        # Ensure domain is a Domain object
-        domain = Domain(domain)
-        user = self.env.user
-        # Agregamos el with_user ya que por alguna razon llega con sudo y nos da un falso positivo indicando
-        # que el usuario es super usuario. De esta forma nos aseguramos verdaderamente si lo es.
-        if not self.with_user(user.id).env.is_superuser():
-            # Traemos los diarios donde el usuario ESTA habilitado. Lo consultamos por SQL sobre las tablas
-            # de relacion (en vez de user.journal_ids / user.modification_journal_ids) para no depender de
-            # las ir.rules de account.journal al resolver los m2m del usuario.
-            self.env.cr.execute(
-                """
-                    SELECT journal_id
-                    FROM journal_security_journal_modification_users
-                    WHERE user_id = %s
-                """,
-                (user.id,),
+        # journal_security: available journals on payments; limit=1: default journal on create.
+        # Applies under sudo too, because core computes those journals with sudo.
+        if self.env.uid != SUPERUSER_ID and (self.env.context.get("journal_security") or limit == 1):
+            uid = self.env.uid
+            domain = (
+                Domain(domain)
+                & (Domain("user_ids", "=", False) | Domain("user_ids", "in", [uid]))
+                & (Domain("modification_user_ids", "=", False) | Domain("modification_user_ids", "in", [uid]))
             )
-            # modification allowed journals. the other users can only see the journal items but not write or create
-            user_modification_journal_ids = [r[0] for r in self.env.cr.fetchall()]
-            self.env.cr.execute(
-                """
-                    SELECT journal_id
-                    FROM journal_security_journal_users
-                    WHERE user_id = %s
-                """,
-                (user.id,),
-            )
-            # totally allowed journals. the other users can not see the journal items and cannot write or create
-            user_journal_ids = [r[0] for r in self.env.cr.fetchall()]
-            # journals where the user is allowed to write or create
-            journal_ids = user_journal_ids + user_modification_journal_ids
-            # Aca es para el search del compute available journals
-            if self.env.context.get("journal_security", False):
-                # Diarios sin restriccion de modificacion o donde el usuario esta habilitado a modificar
-                domain += ["|", ("modification_user_ids", "=", False), ("id", "in", user_modification_journal_ids)]
-                # Diarios sin restriccion total o donde el usuario esta habilitado
-                domain += ["|", ("user_ids", "=", False), ("id", "in", user_journal_ids)]
-            # aca es para cuando se hace el create que toma un primer diario que encuentra.
-            if limit == 1:
-                # Agregamos el domain de los journals donde el usuario tiene permisos
-                domain += [
-                    "|",
-                    "&",
-                    ("user_ids", "=", False),
-                    ("modification_user_ids", "=", False),
-                    ("id", "in", journal_ids),
-                ]
         return super()._search(domain, offset, limit, order, **kwargs)
 
     @api.onchange("journal_restriction")
