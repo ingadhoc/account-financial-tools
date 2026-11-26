@@ -6,10 +6,24 @@ msgid ""
 msgstr ""
 "Project-Id-Version: Odoo Server 20.0+e\n"
 "Report-Msgid-Bugs-To: \n"
+<<<<<<< 62305bbf92ae802074641816c62d9d6935207db7
 "POT-Creation-Date: 2026-10-16 15:35+0000\n"
 "PO-Revision-Date: 2026-10-16 15:35+0000\n"
 "Last-Translator: \n"
 "Language-Team: \n"
+||||||| 04a85b169c40dc5d6dffeb81fd34b966d36cd70a
+"POT-Creation-Date: 2026-09-18 13:59+0000\n"
+"PO-Revision-Date: 2026-09-18 13:59+0000\n"
+"Last-Translator: Automatically generated\n"
+"Language-Team: none\n"
+"Language: es\n"
+=======
+"POT-Creation-Date: 2026-11-26 15:26+0000\n"
+"PO-Revision-Date: 2026-11-26 15:26+0000\n"
+"Last-Translator: Automatically generated\n"
+"Language-Team: none\n"
+"Language: es\n"
+>>>>>>> 85e5ae617e908bf693f53fc2dc5b076828b5fec4
 "MIME-Version: 1.0\n"
 "Content-Type: text/plain; charset=UTF-8\n"
 "Content-Transfer-Encoding: \n"
@@ -179,6 +193,11 @@ msgstr "Asiento contable"
 #: model:ir.model,name:account_invoice_historical_cost.model_account_move_line
 msgid "Journal Item"
 msgstr "Apunte contable"
+
+#. module: account_invoice_historical_cost
+#: model:ir.model.fields,field_description:account_invoice_historical_cost.field_account_move_line__historical_cost_reversed_line_id
+msgid "Reversed Invoice Line"
+msgstr "Línea de factura revertida"
 
 #. module: account_invoice_historical_cost
 #: model:ir.model,name:account_invoice_historical_cost.model_stock_move

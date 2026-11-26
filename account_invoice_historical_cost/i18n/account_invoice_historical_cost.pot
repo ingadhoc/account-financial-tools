@@ -6,8 +6,16 @@ msgid ""
 msgstr ""
 "Project-Id-Version: Odoo Server 20.0+e\n"
 "Report-Msgid-Bugs-To: \n"
+<<<<<<< 62305bbf92ae802074641816c62d9d6935207db7
 "POT-Creation-Date: 2026-10-16 15:35+0000\n"
 "PO-Revision-Date: 2026-10-16 15:35+0000\n"
+||||||| 04a85b169c40dc5d6dffeb81fd34b966d36cd70a
+"POT-Creation-Date: 2026-09-18 13:59+0000\n"
+"PO-Revision-Date: 2026-09-18 13:59+0000\n"
+=======
+"POT-Creation-Date: 2026-11-26 15:26+0000\n"
+"PO-Revision-Date: 2026-11-26 15:26+0000\n"
+>>>>>>> 85e5ae617e908bf693f53fc2dc5b076828b5fec4
 "Last-Translator: \n"
 "Language-Team: \n"
 "MIME-Version: 1.0\n"
@@ -176,6 +184,11 @@ msgstr ""
 #. module: account_invoice_historical_cost
 #: model:ir.model,name:account_invoice_historical_cost.model_account_move_line
 msgid "Journal Item"
+msgstr ""
+
+#. module: account_invoice_historical_cost
+#: model:ir.model.fields,field_description:account_invoice_historical_cost.field_account_move_line__historical_cost_reversed_line_id
+msgid "Reversed Invoice Line"
 msgstr ""
 
 #. module: account_invoice_historical_cost
