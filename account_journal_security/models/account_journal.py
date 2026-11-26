@@ -53,57 +53,32 @@ class AccountJournal(models.Model):
             else:
                 rec.journal_restriction = "none"
 
-    @api.constrains("user_ids")
-    def check_restrict_users(self):
-        self._check_journal_users_restriction("user_ids")
-
-    @api.constrains("modification_user_ids")
-    def check_modification_users(self):
-        self._check_journal_users_restriction("modification_user_ids")
-
-    def _check_journal_users_restriction(self, field):
-        """
-        Este check parece ser necesario solo por un bug de odoo que no
-        controlaria los campos m2m
-        """
-        # esto es porque las ir rules tienen un cache que no permite
-        # que el cambio aplique en el momento
+    @api.constrains("user_ids", "modification_user_ids")
+    def _check_journal_users_restriction(self):
+        # Access domains are cached per user: drop them so the change applies now
         self.env.flush_all()
         self.env.transaction.invalidate_ormcache()
         self.env.transaction.invalidate_access_cache()
-
-        # FIXME: Con el onchange de journal_restriction esto
-        # ya no debería ocurrir.
-        if self.modification_user_ids and self.user_ids:
-            raise ValidationError(
-                _(
-                    'No puede setear valores en "Totalmente restricto a:" y '
-                    '"Modificaciones restrictas a:" simultaneamente. Las opciones '
-                    "son excluyentes!"
-                )
-            )
-
-        # con sudo porque ya no los ve si no se asigno
         env_user = self.env.user
-        if env_user.id == SUPERUSER_ID:
-            # if superadmin no need to check
-            return True
+        # sudo: the user may no longer see the journal
         for rec in self.sudo():
-            journal_users = rec[field]
-            # journal_users = rec.user_ids
+            if rec.user_ids and rec.modification_user_ids:
+                raise ValidationError(
+                    _(
+                        "Journal %(journal)s can not have both total and modification restrictions.",
+                        journal=rec.name,
+                    )
+                )
+            if env_user.id == SUPERUSER_ID:
+                continue
+            journal_users = rec.user_ids or rec.modification_user_ids
             if journal_users and env_user not in journal_users:
                 raise ValidationError(
                     _(
-                        'No puede restringir el diario "%s" a usuarios sin '
-                        "inclurise a usted mismo ya que dejaria de ver este "
-                        "diario"
+                        "You can not restrict journal %(journal)s without including yourself.",
+                        journal=rec.name,
                     )
-                    % (rec.name)
                 )
-        # necesitamos limpiar este cache para que no deje de verlo
-        self.env.flush_all()
-        self.env.transaction.invalidate_ormcache()
-        self.env.transaction.invalidate_access_cache()
 
     @api.model
     def _search(self, domain, offset=0, limit=None, order=None, **kwargs):
