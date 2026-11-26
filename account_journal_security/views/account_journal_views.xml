@@ -6,14 +6,14 @@
         <field name="inherit_id" ref="account.view_account_journal_form"/>
         <field name="arch" type="xml">
             <xpath expr="//page[@name='advanced_settings']/group" position="inside">
-                <group string="Restringir a Usuarios">
+                <group string="Restrict to Users">
                     <field name="journal_restriction" invisible="1"/>
                     <field name="journal_restriction" widget="radio" groups="base.group_erp_manager"/>
                     <field name="user_ids" widget="many2many_tags" groups="base.group_erp_manager" invisible="journal_restriction != 'total'"/>
                     <field name="modification_user_ids" widget="many2many_tags" groups="base.group_erp_manager" invisible="journal_restriction != 'modification'"/>
                     <div class="alert alert-warning" invisible="journal_restriction != 'total'" colspan="2" role="alert">
                         <p>
-                        <b>IMPORTANTE:</b> Los usuarios que no estén en la lista no podrán ver facturas, pagos, asientos, apuntes contables ni ninguna información relacionada a este diario en el sistema.
+                        <b>IMPORTANT:</b> Users not in the list will not be able to see invoices, payments, entries, journal items or any information related to this journal.
                         </p>
                     </div>
                 </group>

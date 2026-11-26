@@ -15,7 +15,8 @@ class Users(models.Model):
         "journal_security_journal_users",
         "user_id",
         "journal_id",
-        "Restricted Journals (TOTAL)",
+        string="Allowed Journals (Total Restriction)",
+        help="Totally restricted journals this user can see and use.",
         context={"active_test": False},
     )
 
@@ -24,7 +25,8 @@ class Users(models.Model):
         "journal_security_journal_modification_users",
         "user_id",
         "journal_id",
-        "Modification Journals",
+        string="Allowed Journals (Modification Restriction)",
+        help="Modification restricted journals this user can create, edit or delete records in.",
         context={"active_test": False},
     )
 

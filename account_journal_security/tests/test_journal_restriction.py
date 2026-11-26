@@ -109,3 +109,18 @@ class TestJournalRestriction(TransactionCase):
             )
             self._assert_restriction_consistent(created)
 
+    def test_restriction_selector_write(self):
+        """Writing only the restriction type (API or import of journals) moves or clears the users."""
+        journal = self._create_journal("JRS", user_ids=[Command.set(self.manager.ids)])
+        with self.subTest("switching from total to modification moves the users"):
+            journal.write({"journal_restriction": "modification"})
+            self.assertFalse(journal.user_ids)
+            self.assertEqual(journal.modification_user_ids, self.manager)
+        with self.subTest("switching to none clears both lists"):
+            journal.write({"journal_restriction": "none"})
+            self.assertFalse(journal.user_ids | journal.modification_user_ids)
+        with self.subTest("choosing total without users restricts nothing"):
+            journal.write({"journal_restriction": "total"})
+            journal.invalidate_recordset()
+            self.assertEqual(journal.journal_restriction, "none")
+        self._assert_restriction_consistent(journal)

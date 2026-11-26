@@ -2,7 +2,7 @@
 # For copyright and license notices, see __manifest__.py file in module root
 # directory
 ##############################################################################
-from odoo import SUPERUSER_ID, _, api, fields, models
+from odoo import SUPERUSER_ID, Command, _, api, fields, models
 from odoo.exceptions import ValidationError
 from odoo.fields import Domain
 
@@ -37,9 +37,10 @@ class AccountJournal(models.Model):
     )
 
     journal_restriction = fields.Selection(
-        [("none", "Ninguna"), ("modification", "Modificacion"), ("total", "Total")],
-        string="Tipo de Restriccion",
+        [("none", "None"), ("modification", "Modification"), ("total", "Total")],
+        string="Restriction Type",
         compute="_compute_journal_restriction",
+        inverse="_inverse_journal_restriction",
         readonly=False,
     )
 
@@ -52,6 +53,25 @@ class AccountJournal(models.Model):
                 rec.journal_restriction = "modification"
             else:
                 rec.journal_restriction = "none"
+
+    def _inverse_journal_restriction(self):
+        # One write per journal: moving users in two steps trips the exclusivity check
+        for rec in self:
+            if rec.journal_restriction == "none":
+                vals = {"user_ids": [Command.clear()], "modification_user_ids": [Command.clear()]}
+            elif rec.journal_restriction == "total" and rec.modification_user_ids:
+                vals = {
+                    "user_ids": [Command.set(rec.modification_user_ids.ids)],
+                    "modification_user_ids": [Command.clear()],
+                }
+            elif rec.journal_restriction == "modification" and rec.user_ids:
+                vals = {
+                    "modification_user_ids": [Command.set(rec.user_ids.ids)],
+                    "user_ids": [Command.clear()],
+                }
+            else:
+                continue
+            rec.write(vals)
 
     @api.constrains("user_ids", "modification_user_ids")
     def _check_journal_users_restriction(self):
