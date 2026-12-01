@@ -15,5 +15,10 @@ from . import test_related_entry_search
 from . import test_valuation_report_stock_move_types
 from . import test_revaluation_split
 from . import test_valuation_report_revalued_moves
+<<<<<<< 5ff67feb702a3aed28065a4161d0ab8718dca38e
 from . import test_accrual_filters
 from . import test_accrual_stock_lines
+||||||| 9942fd248f8c8f5a4465523aad9c8b2003896a18
+=======
+from . import test_product_value_booking_batch
+>>>>>>> 737cc8bfd1e79b8a2d40f1a59e9ff9b23770c313

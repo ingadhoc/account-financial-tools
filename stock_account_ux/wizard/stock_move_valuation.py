@@ -125,7 +125,8 @@ class StockMoveValuation(models.TransientModel):
         pending = product_values - booked
         unbooked_move = pending.filtered(lambda pv: pv.move_id and not pv.move_id.related_account_move_id)
         pending -= unbooked_move
-        no_value = pending.filtered(lambda pv: currency.is_zero(pv._get_booking_value()))
+        booking_values = pending._get_booking_values()
+        no_value = pending.filtered(lambda pv: currency.is_zero(booking_values[pv.id]))
         valuable = pending - no_value
         if not valuable:
             raise UserError(self.env._("The selected value adjustments have nothing to book."))
@@ -217,7 +218,14 @@ class StockMoveValuation(models.TransientModel):
                 continue
             value = move._get_inventory_value()
             key = self._get_balance_key(move, valuation_account, counterpart)
+<<<<<<< 5ff67feb702a3aed28065a4161d0ab8718dca38e
             balances[key] += value
+||||||| 9942fd248f8c8f5a4465523aad9c8b2003896a18
+            balances[key] += value if move.is_in else -value
+=======
+            balances[key] += value if move.is_in else -value
+        booking_values = self.product_value_ids._get_booking_values()
+>>>>>>> 737cc8bfd1e79b8a2d40f1a59e9ff9b23770c313
         for product_value in self.product_value_ids:
             product = product_value._get_valuation_product()
             if product.id not in accounts_by_product:
@@ -229,7 +237,7 @@ class StockMoveValuation(models.TransientModel):
             if not counterpart:
                 continue
             key = self._get_product_value_balance_key(product_value, valuation_account, counterpart)
-            balances[key] += product_value._get_booking_value()
+            balances[key] += booking_values[product_value.id]
         return balances
 
     def _get_balance_key(self, move, valuation_account, counterpart):
