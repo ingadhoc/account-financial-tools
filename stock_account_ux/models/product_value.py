@@ -1,5 +1,9 @@
+from bisect import bisect_right
+from collections import defaultdict
+
 from odoo import api, fields, models
 from odoo.exceptions import UserError
+from odoo.fields import Domain
 
 
 class ProductValue(models.Model):
@@ -140,6 +144,76 @@ class ProductValue(models.Model):
             product = self.product_id.with_company(self.company_id)._with_valuation_context()
             quantity = product.with_context(to_date=self.date).qty_available
         return self.currency_id.round(self.delta * quantity)
+
+    def _get_booking_values(self):
+        """``{product.value id: booking value}`` for the whole recordset: the batch twin
+        of ``_get_booking_value``, with the same result.
+
+        Record by record, a product price change reads the quantity on hand at its date
+        with ``qty_available``, about ten queries each, and the valuation report and the
+        closing check thousands of them. Here those quantities come out of a fixed number
+        of queries per company: the quantity on hand now, minus what came in and plus what
+        went out after each date, the same rebuild ``product.product._compute_quantities_dict``
+        does for a date in the past and with its very domains. Lot price changes keep the
+        record-by-record path: they read the lot's quantity, not the product's.
+        """
+        price_changes = self.filtered(lambda value: not value.move_id and not value.lot_id)
+        result = {value.id: value._get_booking_value() for value in self - price_changes}
+        for company in price_changes.company_id:
+            company_values = price_changes.filtered(lambda value, company=company: value.company_id == company)
+            quantities = company_values._get_quantities_at_date(company)
+            for value in company_values:
+                result[value.id] = value.currency_id.round(value.delta * quantities[value.id])
+        return result
+
+    def _get_quantities_at_date(self, company):
+        """``{product.value id: quantity on hand of its product at its date}`` for price
+        changes of one company, valued as ``_get_booking_value`` does
+        (``_with_valuation_context``)."""
+        products = self.product_id.with_company(company)._with_valuation_context()
+        now = fields.Datetime.now()
+        upper_bounds = {value.id: company._to_datetime_upper_bound(value.date) for value in self}
+        quantities_now = {product.id: product.qty_available for product in products}
+        past = [bound for bound in upper_bounds.values() if bound < now]
+        # Signed quantity moved by each done move after the earliest date, sorted by date:
+        # the quantity at a date is the one now minus what moved after it.
+        moved = defaultdict(list)
+        if past:
+            __, domain_in, domain_out = products.with_context(skip_in_progress=True)._get_domain_locations()
+            common = Domain(
+                [
+                    ("product_id", "in", products.ids),
+                    ("state", "=", "done"),
+                    ("move_id.date", ">", min(past)),
+                ]
+            )
+            owners = products.env.context.get("owners")
+            common &= Domain("owner_id", "in", owners) if owners else Domain("owner_id", "=", False)
+            MoveLine = self.env["stock.move.line"].with_context(active_test=False)
+            for domain, sign in ((domain_in, 1), (domain_out, -1)):
+                groups = MoveLine._read_group(common & domain, ["product_id", "move_id"], ["quantity_product_uom:sum"])
+                for product, move, quantity in groups:
+                    moved[product.id].append((move.date, sign * quantity))
+        suffix_by_product = {}
+        for product_id, entries in moved.items():
+            entries.sort(key=lambda entry: entry[0])
+            dates = [date for date, __ in entries]
+            # suffix[i]: quantity moved by the entries from i on.
+            suffix = [0.0] * (len(entries) + 1)
+            for index in range(len(entries) - 1, -1, -1):
+                suffix[index] = suffix[index + 1] + entries[index][1]
+            suffix_by_product[product_id] = (dates, suffix)
+        result = {}
+        for value in self:
+            quantity = quantities_now.get(value.product_id.id, 0.0)
+            bound = upper_bounds[value.id]
+            if bound < now and value.product_id.id in suffix_by_product:
+                dates, suffix = suffix_by_product[value.product_id.id]
+                quantity -= suffix[bisect_right(dates, bound)]
+            # Rounded like ``_compute_quantities_dict`` does, so that a float residue
+            # never moves the booking value across half a cent.
+            result[value.id] = value.product_id.uom_id.round(quantity)
+        return result
 
     def _get_valuation_product(self):
         self.ensure_one()
