@@ -394,10 +394,11 @@ class StockValuationReport(models.AbstractModel):
         # ``sudo()``, as the drill-down runs for accounting users.
         currency = company.currency_id
         product_values = self.env["product.value"].sudo().search(domain)
-        product_values = product_values.filtered(
-            lambda value: not currency.is_zero(value.delta) and not currency.is_zero(value._get_booking_value())
+        product_values = product_values.filtered(lambda value: not currency.is_zero(value.delta))
+        booking_values = product_values._get_booking_values()
+        return Domain(
+            [("id", "in", [value_id for value_id, amount in booking_values.items() if not currency.is_zero(amount)])]
         )
-        return Domain([("id", "in", product_values.ids)])
 
     def _get_unaccounted_product_values_base_domain(self, company, products, date):
         """Unaccounted value adjustments of those products up to the report date, before
@@ -485,8 +486,10 @@ class StockValuationReport(models.AbstractModel):
         ``previous_value`` reads as zero, as in the ORM. A move adjustment books its
         ``delta`` when the move is incoming or outgoing and nothing otherwise
         (``product.value._get_booking_value``), so it is settled in SQL too. Only price
-        changes need the quantity on hand at their date: that is checked in Python, for
-        the products not found yet, stopping at the first one with something to book.
+        changes need the quantity on hand at their date: for the products not found yet,
+        product price changes are resolved in one batch
+        (``product.value._get_booking_values``) and lot price changes one by one, stopping
+        at the first one with something to book.
         """
         ProductValue = self.env["product.value"].sudo()
         query = ProductValue._search(self._get_unaccounted_product_values_base_domain(company, products, date))
@@ -521,9 +524,21 @@ class StockValuationReport(models.AbstractModel):
             if not move_product_id and product_id not in product_ids:
                 price_change_ids[product_id].append(value_id)
         currency = company.currency_id
-        for product_id, value_ids in price_change_ids.items():
-            if any(not currency.is_zero(value._get_booking_value()) for value in ProductValue.browse(value_ids)):
-                product_ids.add(product_id)
+        price_changes = ProductValue.browse(
+            [value_id for value_ids in price_change_ids.values() for value_id in value_ids]
+        )
+        # Product price changes go in one batch. Lot price changes read the lot's
+        # quantity record by record, so they keep stopping at the first one with
+        # something to book, and only for the products the batch did not find.
+        lot_price_changes = price_changes.filtered("lot_id")
+        product_price_changes = price_changes - lot_price_changes
+        booking_values = product_price_changes._get_booking_values()
+        for value in product_price_changes:
+            if not currency.is_zero(booking_values[value.id]):
+                product_ids.add(value.product_id.id)
+        for value in lot_price_changes:
+            if value.product_id.id not in product_ids and not currency.is_zero(value._get_booking_value()):
+                product_ids.add(value.product_id.id)
         return product_ids & set(products.ids)
 
     def _get_drilldown_scope(self, account_id, date, filters):
