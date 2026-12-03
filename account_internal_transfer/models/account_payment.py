@@ -129,7 +129,18 @@ class AccountPayment(models.Model):
         super()._compute_destination_account_id()
         for pay in self:
             if pay.is_internal_transfer:
-                pay.destination_account_id = pay.destination_journal_id.company_id.transfer_account_id
+                pay.destination_account_id = pay._get_internal_transfer_account()
+
+    def _get_internal_transfer_account(self):
+        """Transfer account of the destination journal company, or of its closest parent that has one.
+
+        Odoo copies the parent accounts when a branch is created, but a branch set up some other
+        way (a company turned into a branch, for instance) may not have one of its own.
+        """
+        self.ensure_one()
+        # sudo: the parent companies may not be among the active ones of a user working in the branch
+        companies = self.destination_journal_id.company_id.sudo().parent_ids[::-1]
+        return companies.filtered("transfer_account_id")[:1].transfer_account_id.with_env(self.env)
 
     @api.model
     def _get_trigger_fields_to_synchronize(self):
@@ -215,9 +226,27 @@ class AccountPayment(models.Model):
             if len(lines) > 1:
                 lines.reconcile()
 
+    def _check_internal_transfer_account(self):
+        """Fill the transfer account on drafts saved without it, or explain where to set it up.
+
+        Without this the user only gets a generic error about a journal item without account.
+        """
+        for pay in self.filtered(lambda p: p.is_internal_transfer and not p.destination_account_id):
+            account = pay._get_internal_transfer_account()
+            if not account:
+                raise UserError(
+                    _(
+                        "Company %(company)s has no internal transfer account. Set it up in "
+                        "Accounting / Configuration / Settings / Default Accounts, with that company selected.",
+                        company=pay.destination_journal_id.company_id.display_name,
+                    )
+                )
+            pay.destination_account_id = account
+
     def action_post(self):
         # A transfer already posted before and without a pair comes from older data, where the destination
         # entry has no payment of its own: creating the pair now would register that entry twice.
+        self._check_internal_transfer_account()
         unpaired_reposted = self.filtered(
             lambda pay: (
                 pay.is_internal_transfer and not pay.paired_internal_transfer_payment_id and pay.move_id.posted_before
