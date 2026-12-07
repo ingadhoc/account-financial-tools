@@ -18,6 +18,8 @@ class TestBranchTransferAccount(AccountTestInvoicingCommon):
         super().setUpClass()
         cls.parent_company = cls.company_data["company"]
         cls.branch = cls._create_company(name="Branch", parent_id=cls.parent_company.id)
+        # The branch chart template is loaded in a precommit hook, which would copy the parent accounts back
+        cls.env.cr.precommit.run()
         cls.env = cls.env(context=dict(cls.env.context, allowed_company_ids=(cls.parent_company + cls.branch).ids))
         cls.branch.transfer_account_id = False
         cls.origin_journal = cls._create_branch_journal("Branch Origin", "BRO")
@@ -72,7 +74,7 @@ class TestBranchTransferAccount(AccountTestInvoicingCommon):
         transfer.action_post()
 
         self.assertEqual(transfer.destination_account_id, self.parent_company.transfer_account_id)
-        self.assertEqual(transfer.state, "in_process")
+        self.assertEqual(transfer.state, "paid")
         self.assertTrue(transfer.paired_internal_transfer_payment_id)
 
     def test_no_transfer_account_anywhere(self):
