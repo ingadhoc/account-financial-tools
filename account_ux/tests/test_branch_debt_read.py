@@ -104,7 +104,13 @@ class TestBranchDebtRead(AccountTestInvoicingCommon):
     def test_the_full_invoice_of_another_branch_opens(self):
         """With product, payment term, tax and account of the sibling branch, not of the root."""
         tax = self.env["account.tax"].create(
-            {"name": "Tax B", "amount": 21.0, "type_tax_use": "sale", "company_id": self.branch_b.id}
+            {
+                "name": "Tax B",
+                "amount": 21.0,
+                "type_tax_use": "sale",
+                "company_id": self.branch_b.id,
+                "tax_group_id": self.company_data["default_tax_sale"].tax_group_id.id,
+            }
         )
         payment_term = self.env["account.payment.term"].create(
             {
