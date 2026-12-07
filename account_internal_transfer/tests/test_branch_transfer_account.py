@@ -91,7 +91,7 @@ class TestBranchTransferAccount(AccountTestInvoicingCommon):
                 "email": "branch_accountant@example.com",
                 "company_id": self.branch.id,
                 "company_ids": [(6, 0, (self.parent_company + self.branch).ids)],
-                "groups_id": [(6, 0, self.env.ref("account.group_account_manager").ids)],
+                "group_ids": [(6, 0, self.env.ref("account.group_account_manager").ids)],
             }
         )
         transfer = self._create_transfer()
