@@ -24,6 +24,18 @@ Once enabled on a project, costs are automatically routed:
 - **Labor costs** (timesheets with `employee_id` and product category `other`) → posted to the Hours plan
 - **Material costs** (inventory movements with category `picking_entry`) → posted to the Materials plan
 
+The Hours and Materials accounts stay on the project, but they reach **only** those two
+documents: everything else created with the project (sales, customer invoices, purchases
+of services, expenses) carries the project analytic account alone, so each account holds
+the cost of its own type and can be compared against its budget.
+
+Each project gets its **own** Hours and Materials accounts, also when it is duplicated or
+born from a template, and also when another project has the same name.
+
+Purchases and landed costs are handled by `account_analytic_ux_purchase`, and the sale
+side by `account_analytic_ux_sale`: both install themselves when their standard modules
+are there.
+
 ## Technical Details
 
 ### Dependencies
@@ -35,8 +47,9 @@ Once enabled on a project, costs are automatically routed:
 
 ### Models
 
-- `project.project`: Added `use_segmented_analytics` field and account auto-creation logic
+- `project.project`: Added `use_segmented_analytics` field and account auto-creation logic, and `_get_analytic_accounts()` no longer exposes the Hours and Materials accounts of a segmented project
 - `account.analytic.line`: Extended `create()` for automatic cost routing
+- `analytic.mixin`: Added `_remove_analytic_accounts()`, used by the bridge modules
 
 ## Bug Tracker
 
