@@ -1,13 +1,16 @@
 # Do NOT update manually; changes here will be overwritten by Copier
-_commit: efa8eda
+_commit: 9029b15
 _src_path: https://github.com/ingadhoc/addons-repo-template.git
 description: 'Modules that extend odoo for common needs of ADHOC Customers
 
 
     '
+gitignore_extra: []
 is_private: false
 name: ADHOC Odoo Accountant Financial Tools and Utils
 odoo_version: 19.0
+pre_commit: true
 pre_commit_ignore: []
+repo_type: odoo
 slug: ''
 
