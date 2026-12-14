@@ -9,12 +9,13 @@ class PurchaseOrderLine(models.Model):
 
         Goods that enter the warehouse reach the project when they are delivered to the
         site, so imputing the purchase (and the bill that copies its distribution) would
-        count the cost twice. A landed cost travels with those goods, inside the delivery.
-        Dropshipped goods and services never enter the warehouse: they do impute.
+        count the cost twice. A landed cost travels with those goods, inside the delivery,
+        when ``stock_landed_costs`` is installed. Dropshipped goods and services never
+        enter the warehouse: they do impute.
         """
         self.ensure_one()
         product = self.product_id
-        if product.landed_cost_ok:
+        if "landed_cost_ok" in product._fields and product.landed_cost_ok:
             return True
         return product.type == "consu" and self.order_id.picking_type_id.code != "dropship"
 

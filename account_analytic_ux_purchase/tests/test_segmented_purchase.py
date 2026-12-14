@@ -30,6 +30,9 @@ class TestSegmentedPurchase(AccountTestInvoicingCommon):
                 "use_segmented_analytics": True,
             }
         )
+        freight_vals = {"name": "Flete", "type": "service", "purchase_method": "purchase"}
+        if "landed_cost_ok" in cls.env["product.product"]._fields:
+            freight_vals["landed_cost_ok"] = True
         cls.goods, cls.service, cls.freight = cls.env["product.product"].create(
             [
                 {
@@ -40,12 +43,7 @@ class TestSegmentedPurchase(AccountTestInvoicingCommon):
                     "standard_price": 100.0,
                 },
                 {"name": "Subcontrato", "type": "service", "purchase_method": "purchase"},
-                {
-                    "name": "Flete",
-                    "type": "service",
-                    "purchase_method": "purchase",
-                    "landed_cost_ok": True,
-                },
+                freight_vals,
             ]
         )
 
@@ -71,6 +69,8 @@ class TestSegmentedPurchase(AccountTestInvoicingCommon):
 
     def test_landed_cost_does_not_impute(self):
         """A landed cost reaches the site inside the delivery of the goods."""
+        if "landed_cost_ok" not in self.env["product.product"]._fields:
+            self.skipTest("stock_landed_costs is not installed")
         self.assertFalse(self._order_line(self.freight).analytic_distribution)
 
     def test_service_imputes_the_project(self):

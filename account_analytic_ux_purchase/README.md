@@ -7,7 +7,7 @@ Bridge between **Account Analytic UX** and **Project Purchase**. It keeps the co
 On a project with segmented analytics:
 
 - A purchase line of goods that enter the warehouse, and the vendor bill that copies its distribution, carry **no** analytic account.
-- A landed cost (freight, for example) carries no analytic account either: it is added to the cost of the goods and reaches the site with the delivery.
+- A landed cost (freight, for example) carries no analytic account either: it is added to the cost of the goods and reaches the site with the delivery. This rule needs *Landed Costs* (`stock_landed_costs`) installed; the module does not require it.
 - Dropshipped goods and services keep the project analytic account.
 
 ## Technical Details

@@ -10,7 +10,6 @@
         "account_analytic_ux",
         "project_purchase",
         "purchase_stock",
-        "stock_landed_costs",
     ],
     "installable": True,
     "auto_install": True,
