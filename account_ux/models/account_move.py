@@ -66,7 +66,11 @@ class AccountMove(models.Model):
     def _post(self, soft=True):
         # Refresh the currency rate if no invoice date is set and the currency is different from company currency
         for move in self:
-            if not move.invoice_date and move.currency_id != move.company_id.currency_id:
+            if (
+                not move.invoice_date
+                and move.currency_id != move.company_id.currency_id
+                and move.is_invoice(include_receipts=True)
+            ):
                 move.refresh_invoice_currency_rate()
         return super()._post(soft=soft)
 
