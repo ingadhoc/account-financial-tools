@@ -32,7 +32,7 @@ class TestSharedToBranches(TransactionCase):
         cls.parent_journal = cls._create_journal(cls.parent, "PAR")
 
     @classmethod
-    def _create_journal(cls, company, code, journal_type="general", **context):
+    def _create_journal(cls, company, code, journal_type="general", vals=None, **context):
         """A journal with its account created by hand.
 
         These companies have no chart of accounts, so nothing fills the default account for us.
@@ -55,6 +55,7 @@ class TestSharedToBranches(TransactionCase):
                     "type": journal_type,
                     "company_id": company.id,
                     "default_account_id": account.id,
+                    **(vals or {}),
                 }
             )
         )
@@ -79,10 +80,26 @@ class TestSharedToBranches(TransactionCase):
         self.assertEqual(purchase.shared_to_branches, "all")
         self.assertEqual(sale.shared_to_branches, "none")
 
-    def test_a_new_fiscal_position_reaches_every_branch(self):
-        """What a fiscal position did before the field existed, so nothing changes by default."""
+    def test_a_new_purchase_journal_with_documents_stays_in_the_legal_entity(self):
+        """A branch with another Tax ID, or an auxiliary company, cannot register the parent's
+        documents; the purchase journal without documents keeps reaching every branch."""
+        if "l10n_latam_use_documents" not in self.env["account.journal"]._fields:
+            self.skipTest("l10n_latam_invoice_document is not installed")
+        with_documents = self._create_journal(
+            self.parent, "TCD", journal_type="purchase", vals={"l10n_latam_use_documents": True}, demo=True
+        )
+        without_documents = self._create_journal(
+            self.parent, "TCS", journal_type="purchase", vals={"l10n_latam_use_documents": False}, demo=True
+        )
+        self.assertEqual(with_documents.shared_to_branches, "legal_entity")
+        self.assertEqual(without_documents.shared_to_branches, "all")
+        self.assertTrue(with_documents._is_shared_to_company(self.branch))
+        self.assertFalse(with_documents._is_shared_to_company(self.aux))
+
+    def test_a_new_fiscal_position_stays_in_the_legal_entity(self):
+        """A position of the parent must not autodetect in an auxiliary company by default."""
         fpos = self.env["account.fiscal.position"].create({"name": "PF nueva", "company_id": self.parent.id})
-        self.assertEqual(fpos.shared_to_branches, "all")
+        self.assertEqual(fpos.shared_to_branches, "legal_entity")
 
     # -------------------------------------------------------------------------
     # The Python answer: _is_shared_to_company
