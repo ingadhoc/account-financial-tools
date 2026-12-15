@@ -76,17 +76,30 @@ class AccountJournal(models.Model):
                 }
             }
 
-    @api.depends("type")
+    @api.depends(
+        lambda self: ["type", "l10n_latam_use_documents"] if "l10n_latam_use_documents" in self._fields else ["type"]
+    )
     def _compute_shared_to_branches(self):
         """Miscellaneous and purchase journals are shared, the rest are not.
 
-        Kept at *all branches* and not at *same legal entity* so that no live database
-        changes behaviour when the field stops being a boolean. Narrowing this default is a
-        product decision, not part of turning the flag into a scope.
+        A purchase journal that uses documents reaches only the same legal entity: a branch
+        with another Tax ID, or an auxiliary company without one, cannot register the parent's
+        documents. Miscellaneous journals and purchase journals without documents (the
+        "other documents" one) reach every branch, so a new branch can register purchases
+        without any setup.
+
+        The dependency on ``l10n_latam_use_documents`` is optional because this module does
+        not depend on ``l10n_latam_invoice_document``. Adding it does not recompute the
+        journals that already exist, so no live database changes behaviour.
         """
-        shared = self.filtered(lambda j: j.type in ["general", "purchase"])
-        shared.shared_to_branches = "all"
-        (self - shared).shared_to_branches = "none"
+        with_documents = "l10n_latam_use_documents" in self._fields
+        for journal in self:
+            if journal.type == "purchase" and with_documents and journal.l10n_latam_use_documents:
+                journal.shared_to_branches = "legal_entity"
+            elif journal.type in ["general", "purchase"]:
+                journal.shared_to_branches = "all"
+            else:
+                journal.shared_to_branches = "none"
 
         # In case of test environment (but not demo data loading), share all journals to branches
         if tools.config["test_enable"] and not self.env.context.get("demo"):
