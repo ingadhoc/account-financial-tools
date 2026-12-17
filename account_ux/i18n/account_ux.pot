@@ -846,6 +846,11 @@ msgid "Margin in the company's currency where it is set"
 msgstr ""
 
 #. module: account_ux
+#: model:ir.ui.menu,name:account_ux.menu_action_matching_rules
+msgid "Matching Rules"
+msgstr ""
+
+#. module: account_ux
 #: model_terms:ir.ui.view,arch_db:account_ux.view_account_payment_tree_personalization
 msgid "Memo"
 msgstr ""

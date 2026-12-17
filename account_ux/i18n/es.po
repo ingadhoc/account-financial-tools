@@ -993,6 +993,11 @@ msgid "Margin in the company's currency where it is set"
 msgstr "Margen en la moneda de la empresa donde está configurado"
 
 #. module: account_ux
+#: model:ir.ui.menu,name:account_ux.menu_action_matching_rules
+msgid "Matching Rules"
+msgstr "Reglas coincidentes"
+
+#. module: account_ux
 #: model_terms:ir.ui.view,arch_db:account_ux.view_account_payment_tree_personalization
 msgid "Memo"
 msgstr "Referencia"
