@@ -93,6 +93,16 @@ class TestParentAccounts(AccountTestInvoicingCommon):
         self.assertIn(parent, parents)
         self.assertNotIn(unused, parents)
 
+    def test_dropdown_shows_the_account_name_without_its_parents(self):
+        parent = self._new_account("9100", name="Caja y bancos")
+        child = self._new_account("9101", name="Banco Galicia", parent_id=parent.id, description="Cuenta en pesos")
+        display_name = child.with_context(formatted_display_name=True).display_name
+        self.assertIn("Banco Galicia", display_name)
+        self.assertNotIn("Caja y bancos", display_name)
+        self.assertIn("--Cuenta en pesos--", display_name)
+        # The search still matches the parent names, as in core.
+        self.assertIn(child, self.env["account.account"].search([("display_name", "ilike", "Caja y bancos")]))
+
     def test_form_hides_fields_from_other_modules_on_parents(self):
         arch = etree.fromstring(self.env["account.account"].get_view(view_type="form")["arch"])
         for xpath in PARENT_ACCOUNT_HIDDEN_NODES:

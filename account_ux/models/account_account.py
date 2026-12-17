@@ -56,6 +56,14 @@ class AccountAccount(models.Model):
                 node.set("invisible", f"({invisible}) or is_parent_account" if invisible else "is_parent_account")
         return arch, view
 
+    def _compute_display_name(self):
+        """Show only the account name in the account dropdown, without the names of its parent accounts."""
+        super()._compute_display_name()
+        if not self.env.context.get("formatted_display_name"):
+            return
+        for account in self.filtered(lambda a: a.parent_id and a.name_path):
+            account.display_name = account.display_name.replace(account.name_path, account.name, 1)
+
     @api.depends("account_type")
     def _compute_is_monetary(self):
         """Set is_monetary in False to the corresponding accounts taking into account the account type"""
