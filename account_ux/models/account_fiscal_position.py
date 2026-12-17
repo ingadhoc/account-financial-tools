@@ -23,15 +23,17 @@ class AccountFiscalPosition(models.Model):
     _inherit = ["account.fiscal.position", "shared.to.branches.mixin"]
 
     sequence = fields.Integer(default=999)
-    # Reaching every branch is what a fiscal position did before this field existed, so a new
-    # one keeps doing it and narrowing it to the legal entity is an explicit decision. The
-    # positions that already exist get the same value from the migration.
+    # A new position stays within its legal entity: a perception or withholding position of the
+    # parent must not autodetect in an auxiliary company or in a branch with another Tax ID.
+    # Reaching every branch is an explicit decision per position. The positions that already
+    # exist keep *all branches*, which is what they did before the field existed: the
+    # migrations fill it in, also when the column is created with this default.
     #
     # The help is redeclared because the scope is only half of what the user needs to predict
     # what will happen: the other half is that autodetection does not pick the way people
     # expect it to, and this field is where they are looking when they ask.
     shared_to_branches = fields.Selection(
-        default="all",
+        default="legal_entity",
         help=SHARED_TO_BRANCHES_HELP,
     )
 
