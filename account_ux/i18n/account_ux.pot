@@ -892,6 +892,7 @@ msgid "Not shared"
 msgstr ""
 
 #. module: account_ux
+#: model:ir.model.fields.selection,name:account_ux.selection__account_payment__state__reconciled
 #: model_terms:ir.ui.view,arch_db:account_ux.view_account_invoice_filter
 msgid "Paid"
 msgstr ""
@@ -1387,4 +1388,18 @@ msgid ""
 "up the tree by «%(ancestor)s», but the chain breaks at «%(parent)s». A Tax "
 "ID cannot reappear below a break: «%(company)s» has to declare the same as "
 "«%(parent)s» or something other than %(vat)s."
+msgstr ""
+
+#. module: account_ux
+#: model:ir.model.fields.selection,name:account_ux.selection__account_payment__state__paid
+#: model_terms:ir.ui.view,arch_db:account_ux.view_account_payment_search_state_paid
+msgid "In Process"
+msgstr ""
+
+#. module: account_ux
+#: model:ir.model.fields,help:account_ux.field_account_payment__state
+msgid ""
+"Shows two things about the payment.\n"
+"The color tells if it is applied: it is applied when the payment is already settled against a debt (an invoice, a vendor bill or a credit note). Green: applied. Yellow: not applied to any debt yet, for example an advance payment.\n"
+"The text tells if the payment is paid or still in process. Paid: its journal item is reconciled with the bank statement, or the payment went straight to the cash or bank account and there is nothing to reconcile. In Process: it is still missing to be reconciled with the statement."
 msgstr ""
