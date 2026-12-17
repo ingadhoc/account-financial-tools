@@ -18,3 +18,4 @@ from . import test_branch_debt_read
 from . import test_account_is_monetary
 from . import test_parent_accounts
 from . import test_post_currency_rate
+from . import test_payment_state

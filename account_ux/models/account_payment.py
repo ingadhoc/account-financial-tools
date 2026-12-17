@@ -1,9 +1,42 @@
-from odoo import _, api, models
+from odoo import _, api, fields, models
 from odoo.exceptions import UserError
 
 
 class AccountPayment(models.Model):
     _inherit = "account.payment"
+
+    state = fields.Selection(
+        selection_add=[("paid", "In Process"), ("reconciled", "Paid")],
+        help="Shows two things about the payment.\n"
+        "The color tells if it is applied: it is applied when the payment is already settled against a debt "
+        "(an invoice, a vendor bill or a credit note). Green: applied. Yellow: not applied to any debt yet, "
+        "for example an advance payment.\n"
+        "The text tells if the payment is paid or still in process. Paid: its journal item is reconciled with the "
+        "bank statement, or the payment went straight to the cash or bank account and there is nothing to "
+        "reconcile. In Process: it is still missing to be reconciled with the statement.",
+    )
+
+    def _is_direct_to_liquidity(self):
+        """The payment goes straight to the cash, bank or card account: there is no statement to reconcile it with."""
+        self.ensure_one()
+        if not self.outstanding_account_id or self.outstanding_account_type == "asset_cash":
+            return True
+        return self.journal_id.default_account_id in self._seek_for_lines()[0].account_id
+
+    def _is_bank_reconciled(self):
+        """Whether the liquidity side of a posted payment is settled, regardless of the debt it is applied to."""
+        self.ensure_one()
+        liquidity, _counterpart, _writeoff = self._seek_for_lines()
+        if liquidity and self._is_direct_to_liquidity():
+            return True
+        return self.move_id.company_currency_id.is_zero(sum(liquidity.mapped("amount_residual")))
+
+    def _compute_state(self):
+        super()._compute_state()
+        # Core also marks as reconciled a payment applied to settled invoices even if its bank movement is not
+        # reconciled: the state follows only the bank reconciliation, the debt is told by is_reconciled.
+        for pay in self.filtered(lambda p: p.move_id and p.state in ("paid", "reconciled")):
+            pay.state = "reconciled" if pay._is_bank_reconciled() else "paid"
 
     @api.onchange("available_journal_ids")
     def _onchange_available_journal_ids(self):
@@ -52,4 +85,9 @@ class AccountPayment(models.Model):
             for payment in missing_move:
                 payment.move_id.date = payment.date
             missing_move.move_id.filtered(lambda move: move.state == "draft").action_post()
-        return super().action_post()
+        res = super().action_post()
+        # Payments that go straight to the cash or bank account have no reconciliation step: they end up reconciled.
+        for pay in self.filtered(lambda p: p.state == "paid" and p.move_id):
+            if pay._is_direct_to_liquidity() and pay._seek_for_lines()[0]:
+                pay.state = "reconciled"
+        return res
