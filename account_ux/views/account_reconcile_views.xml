@@ -43,8 +43,17 @@
     <menuitem
         id="menu_action_reconcile_model"
         name="Reconciliation Models"
-        sequence="10"
+        sequence="13"
         action="account.action_account_reconcile_model"
+        parent="account.account_account_menu"
+        groups="account.group_account_manager"
+        />
+
+    <menuitem
+        id="menu_action_matching_rules"
+        name="Matching Rules"
+        sequence="14"
+        action="account.action_account_matching_rules"
         parent="account.account_account_menu"
         groups="account.group_account_manager"
         />
