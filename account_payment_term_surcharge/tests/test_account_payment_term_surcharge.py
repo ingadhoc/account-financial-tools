@@ -64,8 +64,10 @@ class TestAccountPaymentTermSurcharge(common.TransactionCase):
             invoice.amount_total / self.surcharge.surcharge,
             "Fallo el monto de la ND por el recargo",
         )
+        # the line carries the product name in the partner lang
+        product_name = self.product_surcharge.with_context(lang=invoice.partner_id.lang).name
         self.assertEqual(
-            debit_line.label.count(self.product_surcharge.name),
+            debit_line.label.count(product_name),
             1,
             "El nombre del producto no debe repetirse en la descripción de la línea",
         )
