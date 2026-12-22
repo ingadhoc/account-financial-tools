@@ -1,6 +1,6 @@
 {
     "name": "Account Analytic UX - Sale",
-    "version": "19.0.1.0.0",
+    "version": "19.0.1.1.0",
     "category": "Accounting",
     "summary": "Keep the Hours and Materials accounts out of sales and project invoices",
     "author": "ADHOC SA",

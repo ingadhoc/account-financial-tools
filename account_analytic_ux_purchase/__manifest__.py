@@ -1,6 +1,6 @@
 {
     "name": "Account Analytic UX - Purchase",
-    "version": "19.0.1.0.0",
+    "version": "19.0.1.1.0",
     "category": "Accounting",
     "summary": "Keep purchases that enter the warehouse out of the project cost",
     "author": "ADHOC SA",
