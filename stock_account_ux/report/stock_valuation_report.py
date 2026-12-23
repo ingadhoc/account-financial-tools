@@ -239,6 +239,14 @@ class StockValuationReport(models.AbstractModel):
         )
         return report_data
 
+    def _format_accrual_data(self, accrual_data_by_type):
+        accrual, pending_cogs_vals = super()._format_accrual_data(accrual_data_by_type)
+        for line in accrual["lines"] if accrual else []:
+            if line.get("accrual_type") == "bill_to_receive":
+                # Translated from this module: es_419 of Odoo reads as a receivable.
+                line["display_name"] = self.env._("Bills to Receive")
+        return accrual, pending_cogs_vals
+
     def _get_inventory_loss_section(self, date):
         """The standard Inventory Loss section, which ``stock_account`` only adds in its own
         ``_get_report_data`` and so the filtered path does not reach. ``False`` when the
