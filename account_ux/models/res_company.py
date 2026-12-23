@@ -1,3 +1,5 @@
+import re
+
 from lxml import etree
 from odoo import _, api, fields, models
 from odoo.exceptions import ValidationError
@@ -58,7 +60,8 @@ class ResCompany(models.Model):
         joins the parent's entity.
         """
         self.ensure_one()
-        vat = (self.vat or "").strip()
+        # The partner has the number as Odoo formats it on save, the related field may still have it as typed
+        vat = ((self.partner_id.vat if self.id else self.vat) or "").strip()
         return "" if vat == VAT_NOT_APPLICABLE else vat
 
     def _shares_legal_entity_with(self, other):
@@ -72,8 +75,9 @@ class ResCompany(models.Model):
         """
         self.ensure_one()
         other.ensure_one()
-        own_vat = self._normalized_vat()
-        return bool(own_vat) and own_vat == other._normalized_vat()
+        # Without a country Odoo stores the number as typed, so its punctuation says nothing
+        own_vat, other_vat = (re.sub(r"[\s.\-]", "", company._normalized_vat()).upper() for company in (self, other))
+        return bool(own_vat) and own_vat == other_vat
 
     @api.depends(
         "parent_id",
@@ -88,8 +92,7 @@ class ResCompany(models.Model):
         the head propagates down the tree. The chain has to be unbroken, so with parent
         ``123`` / child without Tax ID / grandchild ``123``, the grandchild is NOT the
         parent's entity — it is its own. That configuration is rejected by
-        ``_check_legal_entity_vat_chain`` anyway, precisely so that "same legal entity"
-        never depends on how deep you look.
+        ``_check_legal_entity_vat_chain`` anyway, like any Tax ID other than the parent's.
         """
         for company in self:
             parent = company.parent_id
@@ -170,47 +173,71 @@ class ResCompany(models.Model):
             missing &= self.env.user.sudo().company_ids
         return missing
 
-    @api.constrains("parent_id")
+    @api.constrains("parent_id", "partner_id")
     def _check_legal_entity_chain_on_hierarchy(self):
-        self._check_legal_entity_vat_chain()
+        # The branches too: another contact brings another Tax ID, and nothing propagates it
+        companies = self.sudo().with_context(active_test=False)
+        (companies | companies.child_ids)._check_legal_entity_vat_chain()
 
     def _check_legal_entity_vat_chain(self):
-        """Reject a Tax ID that reappears below a break in the branch chain.
+        """A branch declares its parent's Tax ID or none: another one is another company, not a branch.
 
-        With parent ``123`` / child without Tax ID / grandchild ``123``, "is the
-        grandchild the same legal entity as the parent?" has two defensible answers, and
-        no configuration should force us to pick one. So the grandchild has to declare
-        either what the child declares (nothing) or something else.
-
-        Validates the whole subtree, not just ``self``. The hierarchy itself is immutable
-        —core rejects ``parent_id`` on ``write`` with "The company hierarchy cannot be
-        changed" (``res_company.write``), so a branch can never be moved under a new
-        parent— but the Tax ID is not: editing it on a company that already has
-        descendants can introduce the clash from above.
+        Only looks at the parent. When it is the parent that changes, its branches
+        take the new Tax ID right after (``res.partner.write``).
         """
-        companies = self.filtered("id")
-        if not companies:
-            return
-        subtree = self.env["res.company"].sudo().search([("id", "child_of", companies.ids)])
-        for company in subtree:
-            own_vat = company._normalized_vat()
+        for company in self:
             parent = company.parent_id
-            if not own_vat or not parent or company._shares_legal_entity_with(parent):
+            if not parent or not company._normalized_vat() or company._shares_legal_entity_with(parent):
                 continue
-            clashing = parent.parent_ids.filtered(lambda c: c._normalized_vat() == own_vat)
-            if clashing:
-                raise ValidationError(
-                    _(
-                        "«%(company)s» declares the Tax ID %(vat)s, which is already declared higher up the "
-                        "tree by «%(ancestor)s», but the chain breaks at «%(parent)s». A Tax ID cannot "
-                        "reappear below a break: «%(company)s» has to declare the same as «%(parent)s» or "
-                        "something other than %(vat)s.",
-                        company=company.display_name,
-                        vat=own_vat,
-                        ancestor=clashing[0].display_name,
-                        parent=parent.display_name,
-                    )
+            raise ValidationError(
+                _(
+                    "«%(company)s» is a branch of «%(parent)s» and declares another Tax ID (%(vat)s instead of "
+                    "%(parent_vat)s). A branch has to declare the Tax ID of its parent, or none if it is an "
+                    "auxiliary company. If it really is another legal entity, create it as a separate company, "
+                    "without a parent.",
+                    company=company.display_name,
+                    parent=parent.display_name,
+                    vat=company._normalized_vat(),
+                    parent_vat=parent._normalized_vat() or _("none"),
                 )
+            )
+
+    def _get_branches_following_vat(self):
+        """The branches below ``self`` that are its same legal entity, archived ones included."""
+        self.ensure_one()
+        company = self.sudo().with_context(active_test=False)
+        return company.search([("id", "child_of", company.id), ("id", "!=", company.id)]).filtered(
+            lambda branch: branch.legal_entity_root_id == company.legal_entity_root_id
+        )
+
+    @api.onchange("parent_id")
+    def _onchange_parent_id_vat(self):
+        """A new branch starts as its parent's legal entity; clearing the Tax ID makes it an auxiliary."""
+        if self.parent_id and not self.vat:
+            self.vat = self.parent_id._normalized_vat()
+
+    @api.onchange("vat")
+    def _onchange_vat_warn_branches(self):
+        company = self._origin
+        if not company or self.vat == company.vat:
+            return
+        branches = company._get_branches_following_vat()
+        if branches:
+            names = {"company": company.display_name, "branches": ", ".join(branches.mapped("name"))}
+            if self._normalized_vat():
+                message = _(
+                    "These branches declare the same Tax ID as «%(company)s» and will take the new one when you "
+                    "save: %(branches)s.",
+                    **names,
+                )
+            else:
+                message = _(
+                    "These branches declare the same Tax ID as «%(company)s» and will be left without one when you "
+                    "save, as auxiliary companies: %(branches)s. If you set the Tax ID of «%(company)s» again later, "
+                    "you will have to set it on each of them too.",
+                    **names,
+                )
+            return {"warning": {"title": _("The Tax ID of the branches changes too"), "message": message}}
 
     # ------------------------------------------------------------------
     # Fields delegated to the head of the legal entity
@@ -307,6 +334,10 @@ class ResCompany(models.Model):
         delegated_fnames = self._get_legal_entity_delegated_field_names()
         for vals in vals_list:
             if parent := self.browse(vals.get("parent_id")):
+                # An explicit Tax ID (even an empty one), partner or country is the caller's choice
+                other_country = parent.country_id and vals.get("country_id") not in (None, False, parent.country_id.id)
+                if "vat" not in vals and not vals.get("partner_id") and not other_country:
+                    vals["vat"] = parent._normalized_vat()
                 for fname in delegated_fnames:
                     vals.setdefault(fname, self._fields[fname].convert_to_write(parent[fname], parent))
         return super().create(vals_list)
@@ -365,8 +396,8 @@ class ResCompany(models.Model):
                     _(
                         "«%(company)s» and «%(parent)s» declare the same Tax ID (%(vat)s), so they are the "
                         "same legal entity and their «%(field)s» has to be the same. Either change it on "
-                        "«%(parent)s», which applies it to the whole legal entity, or give «%(company)s» its "
-                        "own Tax ID if it really is a different legal entity.",
+                        "«%(parent)s», which applies it to the whole legal entity, or clear the Tax ID of "
+                        "«%(company)s» if it is an auxiliary company.",
                         company=company.display_name,
                         parent=parent.display_name,
                         vat=company._normalized_vat(),

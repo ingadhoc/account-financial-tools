@@ -8,6 +8,22 @@ from odoo import api, models
 class ResPartner(models.Model):
     _inherit = "res.partner"
 
+    def write(self, vals):
+        """Take the branches along when the Tax ID of their legal entity changes."""
+        if "vat" not in vals:
+            return super().write(vals)
+        companies = self._get_companies_of_contacts()
+        # Computed before the write: afterwards the branches are no longer the same legal entity
+        followers = {company: company._get_branches_following_vat().partner_id - self for company in companies}
+        res = super().write(vals)
+        for company, partners in followers.items():
+            vat = company.partner_id.vat
+            partners.filtered(lambda partner: partner.vat != vat).write({"vat": vat})
+        return res
+
+    def _get_companies_of_contacts(self):
+        return self.env["res.company"].sudo().with_context(active_test=False).search([("partner_id", "in", self.ids)])
+
     @api.constrains("vat")
     def _check_company_legal_entity_chain(self):
         """Revalidate the branch chain when a company's Tax ID changes.
@@ -17,5 +33,4 @@ class ResPartner(models.Model):
         stored fields. The write always lands here, whether it came from the company
         form or from the partner form, so this is the one place that catches it.
         """
-        companies = self.env["res.company"].sudo().search([("partner_id", "in", self.ids)])
-        companies._check_legal_entity_vat_chain()
+        self._get_companies_of_contacts()._check_legal_entity_vat_chain()

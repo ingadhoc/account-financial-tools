@@ -22,7 +22,6 @@ class TestLegalEntityFiscalYear(TransactionCase):
     """
 
     PARENT_VAT = "30111111118"
-    OTHER_VAT = "30222222227"
 
     @classmethod
     def setUpClass(cls):
@@ -36,7 +35,7 @@ class TestLegalEntityFiscalYear(TransactionCase):
             }
         )
         cls.same_entity = cls._create_branch("Sucursal mismo CUIT", cls.parent, cls.PARENT_VAT)
-        cls.other_entity = cls._create_branch("Otra razón social", cls.parent, cls.OTHER_VAT)
+        cls.other_entity = cls._create_branch("Otra entidad", cls.parent, False)
         cls.no_vat = cls._create_branch("Auxiliar sin CUIT", cls.parent, False)
 
     @classmethod
@@ -59,7 +58,7 @@ class TestLegalEntityFiscalYear(TransactionCase):
         branch = self._create_branch(
             "Otra entidad con cierre propio",
             self.parent,
-            self.OTHER_VAT + "1",
+            False,
             fiscalyear_last_day=31,
             fiscalyear_last_month="12",
         )
@@ -122,15 +121,6 @@ class TestLegalEntityFiscalYear(TransactionCase):
         self.assertEqual(self._fiscal_year_of(self.same_entity), (30, "9"))
         self.assertEqual(self._fiscal_year_of(self.other_entity), (31, "12"))
         self.assertEqual(self._fiscal_year_of(self.no_vat), (31, "3"))
-
-    def test_a_company_that_heads_its_own_entity_is_the_reference_of_its_subtree(self):
-        sub = self._create_branch("Sub-sucursal de la otra", self.other_entity, self.OTHER_VAT)
-        self.other_entity.write({"fiscalyear_last_day": 31, "fiscalyear_last_month": "12"})
-
-        self.assertEqual(self._fiscal_year_of(sub), (31, "12"))
-        self.assertEqual(self._fiscal_year_of(self.parent), (30, "6"))
-        with self.assertRaises(ValidationError):
-            sub.write({"fiscalyear_last_day": 30, "fiscalyear_last_month": "6"})
 
     # ------------------------------------------------------------------
     # The rest of the accounting policy travels the same way
