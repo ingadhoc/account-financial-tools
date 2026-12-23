@@ -1373,21 +1373,37 @@ msgstr ""
 #. module: account_ux
 #. odoo-python
 #: code:addons/account_ux/models/res_company.py:0
-msgid ""
-"«%(company)s» and «%(parent)s» declare the same Tax ID (%(vat)s), so they "
-"are the same legal entity and their «%(field)s» has to be the same. Either "
-"change it on «%(parent)s», which applies it to the whole legal entity, or "
-"give «%(company)s» its own Tax ID if it really is a different legal entity."
+msgid "«%(company)s» and «%(parent)s» declare the same Tax ID (%(vat)s), so they are the same legal entity and their «%(field)s» has to be the same. Either change it on «%(parent)s», which applies it to the whole legal entity, or clear the Tax ID of «%(company)s» if it is an auxiliary company."
 msgstr ""
 
 #. module: account_ux
 #. odoo-python
 #: code:addons/account_ux/models/res_company.py:0
-msgid ""
-"«%(company)s» declares the Tax ID %(vat)s, which is already declared higher "
-"up the tree by «%(ancestor)s», but the chain breaks at «%(parent)s». A Tax "
-"ID cannot reappear below a break: «%(company)s» has to declare the same as "
-"«%(parent)s» or something other than %(vat)s."
+msgid "«%(company)s» is a branch of «%(parent)s» and declares another Tax ID (%(vat)s instead of %(parent_vat)s). A branch has to declare the Tax ID of its parent, or none if it is an auxiliary company. If it really is another legal entity, create it as a separate company, without a parent."
+msgstr ""
+
+#. module: account_ux
+#. odoo-python
+#: code:addons/account_ux/models/res_company.py:0
+msgid "The Tax ID of the branches changes too"
+msgstr ""
+
+#. module: account_ux
+#. odoo-python
+#: code:addons/account_ux/models/res_company.py:0
+msgid "These branches declare the same Tax ID as «%(company)s» and will be left without one when you save, as auxiliary companies: %(branches)s. If you set the Tax ID of «%(company)s» again later, you will have to set it on each of them too."
+msgstr ""
+
+#. module: account_ux
+#. odoo-python
+#: code:addons/account_ux/models/res_company.py:0
+msgid "These branches declare the same Tax ID as «%(company)s» and will take the new one when you save: %(branches)s."
+msgstr ""
+
+#. module: account_ux
+#. odoo-python
+#: code:addons/account_ux/models/res_company.py:0
+msgid "none"
 msgstr ""
 
 #. module: account_ux
