@@ -18,7 +18,6 @@ class TestPaymentCompanyFromBranch(AccountTestInvoicingCommon):
     """
 
     PARENT_VAT = "30111111118"
-    OTHER_VAT = "30222222226"
 
     @classmethod
     def setUpClass(cls):
@@ -35,7 +34,7 @@ class TestPaymentCompanyFromBranch(AccountTestInvoicingCommon):
             {"name": "Sucursal mismo CUIT", "parent_id": cls.parent.id, "vat": cls.PARENT_VAT}
         )
         cls.other_entity = cls.env["res.company"].create(
-            {"name": "Sucursal otro CUIT", "parent_id": cls.parent.id, "vat": cls.OTHER_VAT}
+            {"name": "Auxiliar sin CUIT", "parent_id": cls.parent.id, "vat": False}
         )
 
     def _wizard_standing_on(self, company):
@@ -55,7 +54,7 @@ class TestPaymentCompanyFromBranch(AccountTestInvoicingCommon):
         self.assertEqual(self._wizard_standing_on(self.same_entity).company_id, self.same_entity)
 
     def test_the_company_of_the_debt_travels_when_the_branch_is_another_legal_entity(self):
-        """Sucursal con otro CUIT: las cuentas no son compatibles, manda la deuda."""
+        """Auxiliar sin CUIT: las cuentas no son compatibles, manda la deuda."""
         self.assertEqual(self._wizard_standing_on(self.other_entity).company_id, self.parent)
 
     def test_standing_on_the_company_of_the_debt_changes_nothing(self):

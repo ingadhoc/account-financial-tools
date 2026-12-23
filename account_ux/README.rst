@@ -62,9 +62,12 @@ Several Improvements to accounting:
      (``res.company._get_branches_with_same_vat``), which considers an empty VAT
      number to be the same as the closest parent's one and therefore includes
      auxiliary companies in the parent's tax reports and returns.
-   * A VAT number cannot reappear below a break in the chain (parent ``123`` / branch
-     without VAT number / sub-branch ``123`` is rejected), so that "same legal entity"
-     never depends on how deep in the hierarchy you look.
+   * A branch declares the VAT number of its parent, or none if it is an auxiliary
+     company. Another one is rejected: a different legal entity is a separate company,
+     not a branch.
+   * A new branch starts with the VAT number of its parent, and it can be cleared.
+   * Changing the VAT number of a company changes it on the branches of its legal entity
+     too; the company form warns which ones.
 
    The field is stored so the criterion can be used where the VAT number itself cannot:
    record rules and report filters. ``account_accountant_ux`` is the module that
