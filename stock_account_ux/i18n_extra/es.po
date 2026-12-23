@@ -1,0 +1,30 @@
+# Spanish translation of purchase_accountant terms that Odoo's es_419.po
+# mistranslates as receivables ("por cobrar").
+msgid ""
+msgstr ""
+"Project-Id-Version: Odoo Server 20.0\n"
+"Language: es\n"
+"MIME-Version: 1.0\n"
+"Content-Type: text/plain; charset=UTF-8\n"
+"Content-Transfer-Encoding: \n"
+
+#. module: purchase_accountant
+#: model:ir.actions.act_window,name:purchase_accountant.purchase_order_line_accrual_bill_to_receive_action
+#: model:ir.ui.menu,name:purchase_accountant.menu_purchase_order_line_accrual_bill_to_receives_action
+msgid "Bills To Receive"
+msgstr "Facturas a recibir"
+
+#. module: purchase_accountant
+#: model_terms:ir.ui.view,arch_db:purchase_accountant.res_config_settings_view_form
+msgid "Bills to Receive"
+msgstr "Facturas a recibir"
+
+#. module: purchase_accountant
+#: model:ir.model.fields,field_description:purchase_accountant.field_res_config_settings__account_bills_to_receive_id
+msgid "Bills to Receive Account"
+msgstr "Cuenta de facturas a recibir"
+
+#. module: purchase_accountant
+#: model:ir.model.fields,field_description:purchase_accountant.field_res_config_settings__account_bills_to_receive_active
+msgid "Bills to Receive Account Active"
+msgstr "Cuenta de facturas a recibir activa"
