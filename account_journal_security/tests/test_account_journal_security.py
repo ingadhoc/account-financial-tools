@@ -7,7 +7,10 @@ class TestAccountJournalSecurity(common.TransactionCase):
     def setUp(self):
         super().setUp()
         self.today = fields.Date.today()
-        self.company_bank_journal = self.env["account.journal"].search([("type", "=", "bank")], limit=1)
+        # Demo data archives some companies, and an account cannot be created for an archived one.
+        self.company_bank_journal = self.env["account.journal"].search(
+            [("type", "=", "bank"), ("company_id.active", "=", True)], limit=1
+        )
         self.first_company = self.company_bank_journal.company_id
 
         self.user_admin = self.env.ref("base.user_admin")
