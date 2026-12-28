@@ -10,10 +10,27 @@
                 <attribute name="decoration-bf">is_parent_account</attribute>
             </list>
             <xpath expr="//field[@name='account_type']" position="after">
-                <field name="is_monetary" optional="hide"/>
+                <field name="is_monetary" optional="hide" invisible="is_parent_account" readonly="is_parent_account"/>
             </xpath>
             <field name="parent_id" position="after">
                 <field name="is_parent_account" optional="hide"/>
+            </field>
+            <!-- Multi-edit skips readonly cells, not invisible ones -->
+            <field name="reconcile" position="attributes">
+                <attribute name="invisible" add="is_parent_account" separator=" or "/>
+                <attribute name="readonly">is_parent_account</attribute>
+            </field>
+            <field name="non_trade" position="attributes">
+                <attribute name="invisible" add="is_parent_account" separator=" or "/>
+                <attribute name="readonly">is_parent_account</attribute>
+            </field>
+            <field name="tax_ids" position="attributes">
+                <attribute name="invisible">is_parent_account</attribute>
+                <attribute name="readonly">is_parent_account</attribute>
+            </field>
+            <field name="currency_id" position="attributes">
+                <attribute name="invisible">is_parent_account</attribute>
+                <attribute name="readonly">is_parent_account</attribute>
             </field>
         </field>
     </record>
