@@ -2,7 +2,10 @@
 # License AGPL-3.0 or later (http://www.gnu.org/licenses/agpl).
 from lxml import etree
 from odoo.addons.account.tests.common import AccountTestInvoicingCommon
-from odoo.addons.account_ux.models.account_account import PARENT_ACCOUNT_HIDDEN_NODES
+from odoo.addons.account_ux.models.account_account import (
+    PARENT_ACCOUNT_HIDDEN_LIST_FIELDS,
+    PARENT_ACCOUNT_HIDDEN_NODES,
+)
 from odoo.exceptions import UserError
 from odoo.tests import tagged
 
@@ -108,3 +111,18 @@ class TestParentAccounts(AccountTestInvoicingCommon):
         for xpath in PARENT_ACCOUNT_HIDDEN_NODES:
             for node in arch.xpath(xpath):
                 self.assertIn("is_parent_account", node.get("invisible", ""))
+
+    def test_list_hides_settings_on_parents(self):
+        self.env.user.group_ids += self.env.ref("base.group_multi_currency")
+        view = self.env.ref("account.view_account_list")
+        arch = etree.fromstring(self.env["account.account"].get_view(view.id, "list")["arch"])
+        settings = ["reconcile", "non_trade", "tax_ids", "currency_id", "is_monetary"]
+        own_xpaths = [f"//field[@name='{name}']" for name in settings]
+        for xpath in own_xpaths + PARENT_ACCOUNT_HIDDEN_LIST_FIELDS:
+            nodes = arch.xpath(xpath)
+            # The other columns depend on the installed modules
+            if xpath in own_xpaths:
+                self.assertTrue(nodes, f"{xpath} is missing in the list")
+            for node in nodes:
+                for attr in ("invisible", "readonly"):
+                    self.assertIn("is_parent_account", node.get(attr, ""), f"{xpath} {attr}")

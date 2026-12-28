@@ -14,6 +14,11 @@ PARENT_ACCOUNT_HIDDEN_NODES = [
     "//field[@name='l10n_ar_arca_activity_id']",  # l10n_ar
 ]
 
+PARENT_ACCOUNT_HIDDEN_LIST_FIELDS = [
+    "//field[@name='fiscal_category_id']",  # account_fiscal_categories
+    "//field[@name='l10n_ar_arca_activity_id']",  # l10n_ar
+]
+
 JOURNAL_ACCOUNT_FIELDS = [
     "default_account_id",
     "suspense_account_id",
@@ -42,18 +47,24 @@ class AccountAccount(models.Model):
 
     @api.model
     def _get_view(self, view_id=None, view_type="form", **options):
-        """Hide on parent accounts what other modules add to the form.
+        """Hide on parent accounts what other modules add to the form and the list.
 
         account_ux can't depend on them (some are enterprise), so an XML inheritance would break
         where they are not installed.
         """
         arch, view = super()._get_view(view_id, view_type, **options)
-        if view_type != "form":
+        if view_type == "form":
+            nodes, attrs = PARENT_ACCOUNT_HIDDEN_NODES, ["invisible"]
+        elif view_type == "list":
+            # Multi-edit skips readonly cells, not invisible ones
+            nodes, attrs = PARENT_ACCOUNT_HIDDEN_LIST_FIELDS, ["invisible", "readonly"]
+        else:
             return arch, view
-        for xpath in PARENT_ACCOUNT_HIDDEN_NODES:
+        for xpath in nodes:
             for node in arch.xpath(xpath):
-                invisible = node.get("invisible")
-                node.set("invisible", f"({invisible}) or is_parent_account" if invisible else "is_parent_account")
+                for attr in attrs:
+                    value = node.get(attr)
+                    node.set(attr, f"({value}) or is_parent_account" if value else "is_parent_account")
         return arch, view
 
     def _compute_display_name(self):
