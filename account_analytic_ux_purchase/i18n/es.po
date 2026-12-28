@@ -1,0 +1,85 @@
+# Translation of Odoo Server.
+# This file contains the translation of the following modules:
+# 	* account_analytic_ux_purchase
+#
+msgid ""
+msgstr ""
+"Project-Id-Version: Odoo Server 20.0+e\n"
+"Report-Msgid-Bugs-To: \n"
+"POT-Creation-Date: 2026-12-28 17:12+0000\n"
+"PO-Revision-Date: 2026-12-28 17:12+0000\n"
+"Last-Translator: \n"
+"Language-Team: \n"
+"MIME-Version: 1.0\n"
+"Content-Type: text/plain; charset=UTF-8\n"
+"Content-Transfer-Encoding: \n"
+"Plural-Forms: \n"
+
+#. module: account_analytic_ux_purchase
+#: model:ir.module.module,description:base.module_account_analytic_ux_purchase
+msgid ""
+"# Account Analytic UX - Purchase\n"
+"\n"
+"Bridge between **Account Analytic UX** and **Project Purchase**. It keeps the cost of what enters the warehouse out of the project, so it is counted once, when the material is delivered to the site.\n"
+"\n"
+"## Features\n"
+"\n"
+"On a project with segmented analytics:\n"
+"\n"
+"- A purchase line of goods that enter the warehouse, and the vendor bill that copies its distribution, carry **no** analytic account.\n"
+"- A landed cost (freight, for example) carries no analytic account either: it is added to the cost of the goods and reaches the site with the delivery. This rule needs *Landed Costs* (`stock_landed_costs`) installed; the module does not require it.\n"
+"- Dropshipped goods and services keep the project analytic account.\n"
+"\n"
+"## Technical Details\n"
+"\n"
+"### Models\n"
+"\n"
+"- `purchase.order.line`: `_compute_analytic_distribution` drops the project accounts on exempt lines\n"
+"\n"
+"## Bug Tracker\n"
+"\n"
+"Bugs are tracked on [GitHub Issues](https://github.com/ingadhoc/account-financial-tools/issues). In case of trouble, please check there if your issue has already been reported.\n"
+"\n"
+"## Credits\n"
+"\n"
+"### Authors\n"
+"\n"
+"* ADHOC SA\n"
+"\n"
+"### Contributors\n"
+"\n"
+"* ADHOC SA <info@adhoc.com.ar>\n"
+"\n"
+"### Maintainers\n"
+"\n"
+"This module is maintained by ADHOC SA.\n"
+"\n"
+"## License\n"
+"\n"
+"This program is free software: you can redistribute it and/or modify it under the terms of the GNU Affero General Public License as published by the Free Software Foundation, either version 3 of the License, or (at your option) any later version.\n"
+msgstr ""
+
+#. module: account_analytic_ux_purchase
+#: model:ir.module.module,shortdesc:base.module_account_analytic_ux_purchase
+msgid "Account Analytic UX - Purchase"
+msgstr "Account Analytic UX - Compras"
+
+#. module: account_analytic_ux_purchase
+#: model:ir.model.fields,field_description:account_analytic_ux_purchase.field_purchase_order_line__display_name
+msgid "Display Name"
+msgstr "Mostrar nombre"
+
+#. module: account_analytic_ux_purchase
+#: model:ir.model.fields,field_description:account_analytic_ux_purchase.field_purchase_order_line__id
+msgid "ID"
+msgstr ""
+
+#. module: account_analytic_ux_purchase
+#: model:ir.module.module,summary:base.module_account_analytic_ux_purchase
+msgid "Keep purchases that enter the warehouse out of the project cost"
+msgstr "Mantiene fuera del costo del proyecto las compras que entran al depósito"
+
+#. module: account_analytic_ux_purchase
+#: model:ir.model,name:account_analytic_ux_purchase.model_purchase_order_line
+msgid "Purchase Order Line"
+msgstr "Línea de la orden de compra"
