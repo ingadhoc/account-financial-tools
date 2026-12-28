@@ -1603,6 +1603,18 @@ msgstr "«%(company)s» es una sucursal de «%(parent)s» y declara otro CUIT (%
 #. module: account_ux
 #. odoo-python
 #: code:addons/account_ux/models/res_company.py:0
+msgid "The company takes the settings of its parent"
+msgstr "La compañía toma la configuración de su compañía padre"
+
+#. module: account_ux
+#. odoo-python
+#: code:addons/account_ux/models/res_company.py:0
+msgid "With the Tax ID of «%(parent)s», «%(company)s» becomes part of its legal entity. When you save, it will take these settings from «%(parent)s»: %(fields)s."
+msgstr "Con el CUIT de «%(parent)s», «%(company)s» pasa a ser parte de su entidad fiscal. Al guardar, tomará esta configuración de «%(parent)s»: %(fields)s."
+
+#. module: account_ux
+#. odoo-python
+#: code:addons/account_ux/models/res_company.py:0
 msgid "The Tax ID of the branches changes too"
 msgstr "También cambia el CUIT de las sucursales"
 

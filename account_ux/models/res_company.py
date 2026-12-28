@@ -75,9 +75,40 @@ class ResCompany(models.Model):
         """
         self.ensure_one()
         other.ensure_one()
+        return other._declares_vat(self._normalized_vat())
+
+    def _declares_vat(self, vat):
+        self.ensure_one()
         # Without a country Odoo stores the number as typed, so its punctuation says nothing
-        own_vat, other_vat = (re.sub(r"[\s.\-]", "", company._normalized_vat()).upper() for company in (self, other))
+        own_vat, other_vat = (re.sub(r"[\s.\-]", "", number or "").upper() for number in (self._normalized_vat(), vat))
         return bool(own_vat) and own_vat == other_vat
+
+    def _join_parent_legal_entity(self, vat):
+        """Take the parent's accounting policy when ``vat``, about to be written, is the parent's Tax ID.
+
+        Every company of a legal entity shares it, so an auxiliary with another one could not join.
+        """
+        for company in self:
+            parent = company.parent_id
+            vals = {
+                fname: self._fields[fname].convert_to_write(parent[fname], parent)
+                for fname in company._get_fields_taken_from_parent(vat)
+            }
+            if vals:
+                company.write(vals)
+
+    def _get_fields_taken_from_parent(self, vat):
+        """Names of the fields that change on ``self`` if ``vat`` makes it join its parent's legal entity."""
+        self.ensure_one()
+        parent = self.parent_id
+        if not parent or self._shares_legal_entity_with(parent) or not parent._declares_vat(vat):
+            return []
+        return [
+            fname
+            for fname in self._get_legal_entity_delegated_field_names()
+            # Never empty a value: account_reports fails without an opening date
+            if self[fname] != parent[fname] and (parent[fname] or self._fields[fname].type == "boolean")
+        ]
 
     @api.depends(
         "parent_id",
@@ -238,6 +269,21 @@ class ResCompany(models.Model):
                     **names,
                 )
             return {"warning": {"title": _("The Tax ID of the branches changes too"), "message": message}}
+
+    @api.onchange("vat")
+    def _onchange_vat_warn_joins_parent(self):
+        company = self._origin.sudo()
+        fnames = company._get_fields_taken_from_parent(self.vat) if company else []
+        if fnames:
+            labels = self.fields_get(fnames, ["string"])
+            message = _(
+                "With the Tax ID of «%(parent)s», «%(company)s» becomes part of its legal entity. When you save, "
+                "it will take these settings from «%(parent)s»: %(fields)s.",
+                parent=company.parent_id.display_name,
+                company=company.display_name,
+                fields=", ".join(labels[fname]["string"] for fname in fnames),
+            )
+            return {"warning": {"title": _("The company takes the settings of its parent"), "message": message}}
 
     # ------------------------------------------------------------------
     # Fields delegated to the head of the legal entity

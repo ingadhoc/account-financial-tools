@@ -1385,6 +1385,18 @@ msgstr ""
 #. module: account_ux
 #. odoo-python
 #: code:addons/account_ux/models/res_company.py:0
+msgid "The company takes the settings of its parent"
+msgstr ""
+
+#. module: account_ux
+#. odoo-python
+#: code:addons/account_ux/models/res_company.py:0
+msgid "With the Tax ID of «%(parent)s», «%(company)s» becomes part of its legal entity. When you save, it will take these settings from «%(parent)s»: %(fields)s."
+msgstr ""
+
+#. module: account_ux
+#. odoo-python
+#: code:addons/account_ux/models/res_company.py:0
 msgid "The Tax ID of the branches changes too"
 msgstr ""
 

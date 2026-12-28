@@ -93,16 +93,17 @@ class TestLegalEntityFiscalYear(TransactionCase):
         self.no_vat.write({"fiscalyear_last_day": 31, "fiscalyear_last_month": "3"})
         self.assertEqual(self._fiscal_year_of(self.no_vat), (31, "3"))
 
-    def test_joining_an_entity_with_another_fiscal_year_is_rejected(self):
-        """The Tax ID cannot be used to walk into an entity that closes on another date.
+    def test_joining_an_entity_takes_its_accounting_policy(self):
+        """An auxiliary that turns out to be a real branch takes the Tax ID and the policy of its parent."""
+        self.parent.account_storno = True
+        self.other_entity.write({"fiscalyear_last_day": 31, "fiscalyear_last_month": "12", "tax_exigibility": True})
 
-        The constraint watches ``legal_entity_root_id`` and not ``vat`` —a non-stored
-        related field cannot be watched— so this is what proves the change of Tax ID is
-        covered.
-        """
-        self.other_entity.write({"fiscalyear_last_day": 31, "fiscalyear_last_month": "12"})
-        with self.assertRaises(ValidationError):
-            self.other_entity.vat = self.PARENT_VAT
+        self.other_entity.vat = self.PARENT_VAT
+
+        self.assertEqual(self.other_entity.legal_entity_root_id, self.parent)
+        self.assertEqual(self._fiscal_year_of(self.other_entity), (30, "6"))
+        self.assertTrue(self.other_entity.account_storno)
+        self.assertFalse(self.other_entity.tax_exigibility)
 
     def test_the_entity_can_be_joined_when_the_fiscal_year_already_matches(self):
         self.other_entity.vat = self.PARENT_VAT

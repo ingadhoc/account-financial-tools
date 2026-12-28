@@ -66,6 +66,8 @@ Several Improvements to accounting:
      company. Another one is rejected: a different legal entity is a separate company,
      not a branch.
    * A new branch starts with the VAT number of its parent, and it can be cleared.
+   * An auxiliary company that is given the VAT number of its parent also takes its
+     accounting policy (see below); the company form warns which settings change.
    * Changing the VAT number of a company changes it on the branches of its legal entity
      too; the company form warns which ones.
 

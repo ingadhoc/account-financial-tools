@@ -166,6 +166,18 @@ class TestBranchVat(TransactionCase):
             self.env["res.company"].new({"vat": self.OTHER_VAT}, origin=lonely)._onchange_vat_warn_branches()
         )
 
+    def test_the_form_warns_what_an_auxiliary_takes_from_its_parent(self):
+        def onchange(vat):
+            company = self.env["res.company"].new({"vat": vat}, origin=self.auxiliary)
+            return company._onchange_vat_warn_joins_parent()
+
+        self.assertFalse(onchange(self.PARENT_VAT), "nothing changes with the same settings")
+
+        self.auxiliary.write({"fiscalyear_last_day": 30, "fiscalyear_last_month": "6"})
+        label = self.env["res.company"].fields_get(["fiscalyear_last_month"])["fiscalyear_last_month"]["string"]
+        self.assertIn(label, onchange(self.PARENT_VAT)["warning"]["message"])
+        self.assertFalse(onchange(False))
+
     def test_another_contact_on_the_parent_cannot_bring_another_vat(self):
         contact = self.env["res.partner"].create({"name": "Another contact", "vat": self.OTHER_VAT})
         with self.assertRaises(ValidationError), self.cr.savepoint():
