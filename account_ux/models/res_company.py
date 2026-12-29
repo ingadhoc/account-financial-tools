@@ -260,13 +260,32 @@ class ResCompany(models.Model):
     @api.onchange("parent_id")
     def _onchange_parent_id_vat(self):
         """A new branch starts as its parent's legal entity; clearing the Tax ID makes it an auxiliary."""
-        if self.parent_id and not self.vat:
+        if self.parent_id and not self.vat and not self._is_from_another_country_than_parent():
             self.vat = self.parent_id._normalized_vat()
+
+    @api.onchange("country_id")
+    def _onchange_country_id_vat(self):
+        """The Tax ID of the parent is no suggestion for a new branch of another country, as in ``create``.
+
+        It only removes it: filling it in again would undo the choice of who left it empty.
+        """
+        if (
+            not self._origin
+            and self._is_from_another_country_than_parent()
+            and self._shares_legal_entity_with(self.parent_id)
+        ):
+            self.vat = False
+
+    def _is_from_another_country_than_parent(self):
+        self.ensure_one()
+        countries = self.country_id, self.parent_id.country_id
+        return all(countries) and countries[0] != countries[1]
 
     @api.onchange("vat")
     def _onchange_vat_warn_branches(self):
         company = self._origin
-        if not company or self.vat == company.vat:
+        # The same number with another punctuation changes nothing
+        if not company or self._compact_vat(self.vat) == self._compact_vat(company.vat):
             return
         branches = company._get_branches_following_vat()
         if branches:

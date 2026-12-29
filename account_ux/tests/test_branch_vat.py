@@ -53,6 +53,28 @@ class TestBranchVat(TransactionCase):
             form.vat = False
         self.assertFalse(form.record.vat)
 
+    def test_the_form_does_not_suggest_the_vat_to_a_branch_of_another_country(self):
+        country, other_country = self.env.ref("base.ar"), self.env.ref("base.cl")
+        self.parent.partner_id.country_id = country
+        user = self.env.ref("base.user_admin")
+        user.company_ids |= self.parent
+        Company = self.env["res.company"].with_user(user).with_context(default_parent_id=self.parent.id)
+        with Form(Company, "base.view_company_form") as form:
+            form.name = "Branch by form"
+            form.country_id = country
+            self.assertEqual(form.vat, self.PARENT_VAT)
+            form.country_id = other_country
+            self.assertFalse(form.vat)
+            form.country_id = country
+            self.assertFalse(form.vat, "whoever leaves it empty wants an auxiliary")
+            # Saved without a country, not to install a localization
+            form.country_id = self.env["res.country"]
+
+        # The country may also be there before the parent
+        company = self.env["res.company"].new({"parent_id": self.parent.id, "country_id": other_country.id})
+        company._onchange_parent_id_vat()
+        self.assertFalse(company.vat)
+
     def test_another_vat_is_rejected(self):
         with self.assertRaises(ValidationError):
             self._create_branch("Another legal entity", self.parent, vat=self.OTHER_VAT)
@@ -161,6 +183,9 @@ class TestBranchVat(TransactionCase):
         cleared = self.env["res.company"].new({"vat": False}, origin=self.parent)._onchange_vat_warn_branches()
         self.assertIn(self.branch.name, cleared["warning"]["message"])
         self.assertIn("without one", cleared["warning"]["message"])
+
+        same_number = self.env["res.company"].new({"vat": "30-11111111-8"}, origin=self.parent)
+        self.assertFalse(same_number._onchange_vat_warn_branches())
 
         lonely = self.env["res.company"].create({"name": "Lonely", "vat": self.PARENT_VAT})
         self.assertFalse(
