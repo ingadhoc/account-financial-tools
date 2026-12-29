@@ -7,10 +7,8 @@ from odoo.tests import TransactionCase, tagged
 
 @tagged("post_install", "-at_install")
 class TestHistoricalCostBranches(TransactionCase):
-    """Branch invoicing a product whose stock and valuation live in the parent company.
-
-    It is the setup 'Shared Stock Valuation to Branches' is meant for: the parent
-    keeps the stock and the branch only invoices (it has no warehouse).
+    """Branch with no warehouse invoicing what its parent company delivers, with and
+    without the 'Unified cost' of stock_account_multicompany_ux.
 
     Data is created by hand (no chart of accounts, no demo data) so the test
     runs both on a minimal database and on a full OBA one, same as the
@@ -68,7 +66,7 @@ class TestHistoricalCostBranches(TransactionCase):
                     "name": "Shared Standard HC",
                     "property_cost_method": "standard",
                     "property_valuation": "real_time",
-                    "shared_to_branches": "parent_stock",
+                    "shared_to_branches": "group_cost",
                     "property_account_income_categ_id": cls.account_income.id,
                     "property_account_expense_categ_id": cls.account_expense.id,
                     "property_stock_valuation_account_id": cls.account_stock_valuation.id,
@@ -90,8 +88,6 @@ class TestHistoricalCostBranches(TransactionCase):
             )
         )
 
-        # standard_price is company dependent: the branch's own cost stays at 0,
-        # and only the parent's (100) is the one to freeze.
         cls._receive(cls.parent_company, 10, 100.0)
 
         cls.partner = cls.env["res.partner"].create({"name": "Customer HC"})
@@ -185,23 +181,34 @@ class TestHistoricalCostBranches(TransactionCase):
             )
         )
 
-    def test_branch_freezes_the_parent_cost(self):
-        """The branch's own cost (0) must never be the one frozen: the parent's
-        (100) is what the core posts as COGS, before and after the delivery."""
-        invoice = self._branch_invoice(quantity=3)
+    def _post_branch_invoice(self, quantity=3):
+        invoice = self._branch_invoice(quantity=quantity)
         invoice.action_post()
-        line = invoice.line_ids.filtered(lambda line: line.display_type == "product")
+        return invoice.line_ids.filtered(lambda line: line.display_type == "product")
 
-        with self.subTest("invoiced before delivering: provisional, at the parent cost"):
+    def test_unified_cost_is_frozen_before_and_after_the_delivery(self):
+        line = self._post_branch_invoice()
+
+        with self.subTest("invoiced before delivering: provisional, at the group's cost"):
             self.assertTrue(line.historical_cost_provisional)
             self.assertAlmostEqual(line.historical_cost, 3 * 100.0)
 
-        self.assertFalse(self.product.with_company(self.branch_company).standard_price)
         # The goods leave the parent's warehouse.
         out_move = self._deliver(self.parent_company, 3)
-        self.assertAlmostEqual(out_move.value, 3 * 100.0)
+        self.assertAlmostEqual(out_move.value, -3 * 100.0)
         line._complete_historical_cost_from_moves(out_move)
 
-        with self.subTest("completed on delivery: real, still at the parent cost"):
+        with self.subTest("completed on delivery: real, still at the group's cost"):
             self.assertFalse(line.historical_cost_provisional)
             self.assertAlmostEqual(line.historical_cost, 3 * 100.0)
+
+    def test_not_shared_freezes_the_value_of_the_delivery(self):
+        """The branch has no cost of its own: the delivery of the parent gives it."""
+        self.categ.with_company(self.parent_company).shared_to_branches = "none"
+        self.product.with_company(self.branch_company).standard_price = 0.0
+        line = self._post_branch_invoice()
+
+        line._complete_historical_cost_from_moves(self._deliver(self.parent_company, 3))
+
+        self.assertFalse(line.historical_cost_provisional)
+        self.assertAlmostEqual(line.historical_cost, 3 * 100.0)

@@ -44,9 +44,10 @@ What it does
    real cost and for the ones still provisional.
 #. Both fields are exposed as optional (hidden by default) columns on
    invoice lines / journal items lists, for auditing a specific line.
-#. With ``stock_account_multicompany_ux`` installed, a branch selling a
-   product of a ``shared_to_branches`` category freezes the parent company's
-   cost, the same one the core posts as COGS.
+#. A branch that invoices what its parent company delivered freezes the value of
+   that delivery, the same one the core posts as COGS. With the "Unified cost" of
+   ``stock_account_multicompany_ux``, an invoice posted before the delivery takes
+   the cost of the group.
 
 Known limitations
 ==================
