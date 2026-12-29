@@ -199,7 +199,7 @@ class TestHistoricalCostBranches(TransactionCase):
         self.assertFalse(self.product.with_company(self.branch_company).standard_price)
         # The goods leave the parent's warehouse.
         out_move = self._deliver(self.parent_company, 3)
-        self.assertAlmostEqual(out_move.value, 3 * 100.0)
+        self.assertAlmostEqual(out_move.value, -3 * 100.0)
         line._complete_historical_cost_from_moves(out_move)
 
         with self.subTest("completed on delivery: real, still at the parent cost"):
