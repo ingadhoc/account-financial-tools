@@ -455,6 +455,12 @@ msgstr "Costo Promedio (AVCO)"
 
 #. module: stock_account_ux
 #. odoo-python
+#: code:addons/stock_account_ux/report/stock_valuation_report.py:0
+msgid "Bills to Receive"
+msgstr "Facturas a recibir"
+
+#. module: stock_account_ux
+#. odoo-python
 #: code:addons/stock_account_ux/models/product_value.py:0
 #: model:ir.actions.server,name:stock_account_ux.product_value_action_book
 msgid "Book Value Adjustments"
