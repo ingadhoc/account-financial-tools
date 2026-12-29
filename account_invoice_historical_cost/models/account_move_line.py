@@ -151,16 +151,8 @@ class AccountMoveLine(models.Model):
         if not total_qty:
             return {}
         cogs_qty = self.product_uom_id._compute_quantity(self.quantity, self.product_id.uom_id)
-        branch_company = self._get_historical_cost_branch_company()
-        if branch_company:
-            # The parent company holds the valuation, and its cost is resolved
-            # in stock.move._get_cogs_price_unit() (overridden by
-            # stock_account_multicompany_ux). Reading `value` here would freeze
-            # the branch cost and diverge from the COGS the core posts.
-            unit_value = moves.with_context(branch_company=branch_company.id)._get_cogs_price_unit(cogs_qty)
-        else:
-            # stock.move.value is signed (negative for outgoing moves).
-            unit_value = moves._get_price_unit(include_consigned=True, product=self.product_id)
+        # stock.move.value is signed (negative for outgoing moves).
+        unit_value = moves._get_price_unit(include_consigned=True, product=self.product_id)
         return {
             "historical_cost": cogs_qty * unit_value,
             "historical_cost_provisional": False,
@@ -202,18 +194,3 @@ class AccountMoveLine(models.Model):
             invoice_line._write_historical_cost(
                 {"historical_cost": cogs_qty * cogs_line.price_unit, "historical_cost_provisional": False}
             )
-
-    def _get_historical_cost_branch_company(self):
-        """Invoice company when it is a branch selling a product whose valuation
-        lives in its parent; empty recordset otherwise."""
-        self.ensure_one()
-        company = self.move_id.company_id
-        parent_company = company.parent_id
-        no_company = self.env["res.company"]
-        if not parent_company or "shared_to_branches" not in self.env["product.category"]._fields:
-            return no_company
-        shared = self.product_id.categ_id.with_company(parent_company).shared_to_branches
-        # True is the boolean that stock_account_multicompany_ux used before 19.0.1.8.0.
-        if shared not in (True, "parent_stock"):
-            return no_company
-        return company
