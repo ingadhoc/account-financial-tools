@@ -70,6 +70,7 @@ Several Improvements to accounting:
      accounting policy (see below); the company form warns which settings change.
    * Changing the VAT number of a company changes it on the branches of its legal entity
      too; the company form warns which ones.
+   * From the contact of a company, both changes need write access to companies.
 
    The field is stored so the criterion can be used where the VAT number itself cannot:
    record rules and report filters. ``account_accountant_ux`` is the module that
@@ -84,9 +85,10 @@ Several Improvements to accounting:
    with the same five mechanisms core uses —the onchange, the copy on ``create``, the
    propagation on ``write``, a constraint and readonly in the view— but the comparison
    stops at the boundary of the entity, so a company that heads its own one is free and
-   becomes the reference for its own subtree. Declaring the parent's VAT number on a
-   company that closes its year on another date is rejected, so an entity never disagrees
-   with itself.
+   becomes the reference for its own subtree. A company that is given the VAT number
+   of its parent takes these values from it, so an entity never disagrees with itself. A
+   value that the parent does not have is not taken: if the company has one, the change is
+   rejected until it is set on the parent.
 
    ``currency_id`` is the only field left delegated to the root, and on purpose: under
    branches the currency —and with it the chart of accounts and the stock valuation— is

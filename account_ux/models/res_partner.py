@@ -15,6 +15,13 @@ class ResPartner(models.Model):
         companies = self._get_companies_of_contacts()
         # Computed before the write: afterwards the branches are no longer the same legal entity
         followers = {company: company._get_branches_following_vat().partner_id - self for company in companies}
+        if any(
+            (followers[company] and not company._declares_vat(vals["vat"]))
+            or company._get_fields_taken_from_parent(vals["vat"], written_together=companies)
+            for company in companies
+        ):
+            # It changes companies in sudo, so being allowed to edit contacts is not enough
+            self.env["res.company"].check_access("write")
         companies._join_parent_legal_entity(vals["vat"])
         res = super().write(vals)
         for company, partners in followers.items():

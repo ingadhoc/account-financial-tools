@@ -1,5 +1,6 @@
-from odoo.exceptions import ValidationError
-from odoo.tests import Form, TransactionCase, tagged
+from odoo.exceptions import AccessError, ValidationError
+from odoo.modules.module import load_script
+from odoo.tests import Form, TransactionCase, new_test_user, tagged
 
 
 @tagged("post_install", "-at_install")
@@ -177,6 +178,54 @@ class TestBranchVat(TransactionCase):
         label = self.env["res.company"].fields_get(["fiscalyear_last_month"])["fiscalyear_last_month"]["string"]
         self.assertIn(label, onchange(self.PARENT_VAT)["warning"]["message"])
         self.assertFalse(onchange(False))
+
+    def test_editing_contacts_is_not_enough_to_change_other_companies(self):
+        user = new_test_user(self.env, "branch_vat_contacts", groups="base.group_user,base.group_partner_manager")
+        self.auxiliary.write({"fiscalyear_last_day": 30, "fiscalyear_last_month": "6"})
+        with self.assertRaises(AccessError):
+            self.auxiliary.partner_id.with_user(user).vat = self.PARENT_VAT
+        with self.assertRaises(AccessError):
+            self.parent.partner_id.with_user(user).vat = self.OTHER_VAT
+        self.assertEqual(self.auxiliary.fiscalyear_last_month, "6")
+        self.assertEqual(self.branch.vat, self.PARENT_VAT)
+        # The same number again changes nothing on other companies
+        self.parent.partner_id.with_user(user).vat = self.PARENT_VAT
+
+    def test_the_vat_is_read_when_the_contact_belongs_to_a_company_not_selected(self):
+        user = new_test_user(self.env, "branch_vat_admin", groups="base.group_system")
+        self.parent.partner_id.company_id = self.parent
+        self.env.flush_all()
+        self.env.invalidate_all()
+        self.assertEqual(self.parent.with_user(user)._normalized_vat(), self.PARENT_VAT)
+
+    def test_the_migration_recomputes_the_head_ignoring_punctuation(self):
+        journal = self.env["account.journal"].create(
+            {"name": "Auxiliary journal", "code": "AUXJ", "type": "general", "company_id": self.auxiliary.id}
+        )
+        self.assertEqual(journal.legal_entity_root_id, self.auxiliary)
+        self.env.flush_all()
+        self.env.cr.execute(
+            "UPDATE res_partner SET vat = %s WHERE id = %s", ["30-11111111-8", self.auxiliary.partner_id.id]
+        )
+        self.env.invalidate_all()
+        self.assertEqual(self.auxiliary.legal_entity_root_id, self.auxiliary)
+
+        script = load_script("account_ux/migrations/20.0.1.2.0/post-migration.py", "account_ux_post_migration")
+        script.migrate(self.env.cr, "20.0.1.1.0")
+
+        self.assertEqual(self.auxiliary.legal_entity_root_id, self.parent)
+        self.assertEqual(journal.legal_entity_root_id, self.parent)
+
+    def test_companies_written_together_take_the_policy_from_top_to_bottom(self):
+        below = self._create_branch("Below the auxiliary", self.auxiliary)
+        self.auxiliary.write({"fiscalyear_last_day": 30, "fiscalyear_last_month": "6"})
+        below.write({"fiscalyear_last_day": 31, "fiscalyear_last_month": "3"})
+
+        (below | self.auxiliary).partner_id.write({"vat": self.PARENT_VAT})
+
+        for company in (self.auxiliary, below):
+            self.assertEqual(company.legal_entity_root_id, self.parent)
+            self.assertEqual(company.fiscalyear_last_month, self.parent.fiscalyear_last_month)
 
     def test_another_contact_on_the_parent_cannot_bring_another_vat(self):
         contact = self.env["res.partner"].create({"name": "Another contact", "vat": self.OTHER_VAT})

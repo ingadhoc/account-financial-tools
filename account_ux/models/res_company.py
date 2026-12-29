@@ -61,7 +61,8 @@ class ResCompany(models.Model):
         """
         self.ensure_one()
         # The partner has the number as Odoo formats it on save, the related field may still have it as typed
-        vat = ((self.partner_id.vat if self.id else self.vat) or "").strip()
+        # Sudo as the related field does: the contact may belong to a company the user has not selected
+        vat = ((self.sudo().partner_id.vat if self.id else self.vat) or "").strip()
         return "" if vat == VAT_NOT_APPLICABLE else vat
 
     def _shares_legal_entity_with(self, other):
@@ -79,29 +80,44 @@ class ResCompany(models.Model):
 
     def _declares_vat(self, vat):
         self.ensure_one()
-        # Without a country Odoo stores the number as typed, so its punctuation says nothing
-        own_vat, other_vat = (re.sub(r"[\s.\-]", "", number or "").upper() for number in (self._normalized_vat(), vat))
-        return bool(own_vat) and own_vat == other_vat
+        own_vat = self._compact_vat(self._normalized_vat())
+        return bool(own_vat) and own_vat == self._compact_vat(vat)
+
+    @api.model
+    def _compact_vat(self, vat):
+        """Without a country Odoo stores the number as typed, so its punctuation says nothing."""
+        vat = re.sub(r"[\s.\-]", "", str(vat or "")).upper()
+        return "" if vat == VAT_NOT_APPLICABLE else vat
 
     def _join_parent_legal_entity(self, vat):
         """Take the parent's accounting policy when ``vat``, about to be written, is the parent's Tax ID.
 
         Every company of a legal entity shares it, so an auxiliary with another one could not join.
+        Parents go first: their branches may be getting the same Tax ID in this write.
         """
-        for company in self:
+        for company in self.sorted(lambda company: (company.parent_path or "").count("/")):
             parent = company.parent_id
             vals = {
                 fname: self._fields[fname].convert_to_write(parent[fname], parent)
-                for fname in company._get_fields_taken_from_parent(vat)
+                for fname in company._get_fields_taken_from_parent(vat, written_together=self)
             }
             if vals:
                 company.write(vals)
 
-    def _get_fields_taken_from_parent(self, vat):
-        """Names of the fields that change on ``self`` if ``vat`` makes it join its parent's legal entity."""
+    def _get_fields_taken_from_parent(self, vat, written_together=()):
+        """Names of the fields that change on ``self`` if ``vat`` makes it join its parent's legal entity.
+
+        ``written_together`` are the companies that are getting that same ``vat``.
+        """
         self.ensure_one()
         parent = self.parent_id
-        if not parent or self._shares_legal_entity_with(parent) or not parent._declares_vat(vat):
+        if not parent:
+            return []
+        if parent in written_together:
+            joins = bool(self._compact_vat(vat))
+        else:
+            joins = parent._declares_vat(vat) and not self._shares_legal_entity_with(parent)
+        if not joins:
             return []
         return [
             fname
@@ -426,9 +442,9 @@ class ResCompany(models.Model):
 
         ``legal_entity_root_id`` is watched, and not ``vat``: the Tax ID is a non-stored
         related field so it cannot be watched directly, but every change to it recomputes
-        the stored head. That way declaring the parent's Tax ID on a company that closes
-        its year on another date is rejected when it happens, instead of leaving an
-        entity whose members disagree on their own fiscal year.
+        the stored head. A company that is given the Tax ID of its parent takes these values
+        first (``_join_parent_legal_entity``), so this only rejects what could not be taken,
+        such as a value the parent does not have.
         """
         for company in self:
             parent = company.parent_id
