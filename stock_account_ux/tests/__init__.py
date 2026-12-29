@@ -16,4 +16,5 @@ from . import test_valuation_report_stock_move_types
 from . import test_revaluation_split
 from . import test_valuation_report_revalued_moves
 from . import test_accrual_filters
+from . import test_accrual_label
 from . import test_accrual_stock_lines

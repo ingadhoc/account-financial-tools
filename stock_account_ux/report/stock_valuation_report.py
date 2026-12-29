@@ -241,7 +241,9 @@ class StockValuationReport(models.AbstractModel):
 
     def _format_accrual_data(self, accrual_data_by_type):
         accrual, pending_cogs_vals = super()._format_accrual_data(accrual_data_by_type)
-        for line in accrual["lines"] if accrual else []:
+        if not accrual or not (self.env.lang or "").startswith("es"):
+            return accrual, pending_cogs_vals
+        for line in accrual["lines"]:
             if line.get("accrual_type") == "bill_to_receive":
                 # Translated from this module: es_419 of Odoo reads as a receivable.
                 line["display_name"] = self.env._("Bills to Receive")

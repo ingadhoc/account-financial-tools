@@ -1,6 +1,6 @@
 {
     "name": "Stock Move UX",
-    "version": "20.0.1.0.0",
+    "version": "20.0.1.0.1",
     "category": "Warehouse Management",
     "author": "ADHOC SA",
     "website": "https://www.adhoc.com.ar",
