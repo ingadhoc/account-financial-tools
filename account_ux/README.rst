@@ -62,9 +62,15 @@ Several Improvements to accounting:
      (``res.company._get_branches_with_same_vat``), which considers an empty VAT
      number to be the same as the closest parent's one and therefore includes
      auxiliary companies in the parent's tax reports and returns.
-   * A VAT number cannot reappear below a break in the chain (parent ``123`` / branch
-     without VAT number / sub-branch ``123`` is rejected), so that "same legal entity"
-     never depends on how deep in the hierarchy you look.
+   * A branch declares the VAT number of its parent, or none if it is an auxiliary
+     company. Another one is rejected: a different legal entity is a separate company,
+     not a branch.
+   * A new branch starts with the VAT number of its parent, and it can be cleared.
+   * An auxiliary company that is given the VAT number of its parent also takes its
+     accounting policy (see below); the company form warns which settings change.
+   * Changing the VAT number of a company changes it on the branches of its legal entity
+     too; the company form warns which ones.
+   * From the contact of a company, both changes need write access to companies.
 
    The field is stored so the criterion can be used where the VAT number itself cannot:
    record rules and report filters. ``account_accountant_ux`` is the module that
@@ -79,9 +85,10 @@ Several Improvements to accounting:
    with the same five mechanisms core uses —the onchange, the copy on ``create``, the
    propagation on ``write``, a constraint and readonly in the view— but the comparison
    stops at the boundary of the entity, so a company that heads its own one is free and
-   becomes the reference for its own subtree. Declaring the parent's VAT number on a
-   company that closes its year on another date is rejected, so an entity never disagrees
-   with itself.
+   becomes the reference for its own subtree. A company that is given the VAT number
+   of its parent takes these values from it, so an entity never disagrees with itself. A
+   value that the parent does not have is not taken: if the company has one, the change is
+   rejected until it is set on the parent.
 
    ``currency_id`` is the only field left delegated to the root, and on purpose: under
    branches the currency —and with it the chart of accounts and the stock valuation— is

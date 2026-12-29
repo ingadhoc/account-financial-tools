@@ -21,7 +21,6 @@ class TestLegalEntity(TransactionCase):
     """
 
     PARENT_VAT = "30111111118"
-    OTHER_VAT = "30222222227"
 
     @classmethod
     def setUpClass(cls):
@@ -30,7 +29,6 @@ class TestLegalEntity(TransactionCase):
         cls.same_vat = cls._create_branch("Sucursal mismo CUIT", cls.parent, cls.PARENT_VAT)
         cls.no_vat = cls._create_branch("Auxiliar sin CUIT", cls.parent, False)
         cls.slash_vat = cls._create_branch("Auxiliar con barrita", cls.parent, "/")
-        cls.other_vat = cls._create_branch("Otra razón social", cls.parent, cls.OTHER_VAT)
 
     @classmethod
     def _create_branch(cls, name, parent, vat):
@@ -45,9 +43,6 @@ class TestLegalEntity(TransactionCase):
 
     def test_slash_vat_is_its_own_entity(self):
         self.assertEqual(self.slash_vat.legal_entity_root_id, self.slash_vat)
-
-    def test_different_vat_is_its_own_entity(self):
-        self.assertEqual(self.other_vat.legal_entity_root_id, self.other_vat)
 
     def test_two_companies_without_valid_vat_are_not_the_same_entity(self):
         """Ni entre ellas: no tener CUIT válido no agrupa, deja sola a cada una.
@@ -64,10 +59,9 @@ class TestLegalEntity(TransactionCase):
         self.assertEqual(grandchild.legal_entity_root_id, self.parent)
 
     def test_entity_head_is_recomputed_when_the_parent_vat_changes(self):
-        """El campo es stored: si cambia el CUIT de la padre, las hijas se recalculan."""
-        self.parent.vat = self.OTHER_VAT
+        """El campo es stored: al vaciar el CUIT de la padre, cada una queda como su propia entidad."""
+        self.parent.vat = False
         self.assertEqual(self.same_vat.legal_entity_root_id, self.same_vat)
-        self.assertEqual(self.other_vat.legal_entity_root_id, self.parent)
 
     def test_get_legal_entity_companies(self):
         grandchild = self._create_branch("Sub-sucursal mismo CUIT", self.same_vat, self.PARENT_VAT)
@@ -87,7 +81,7 @@ class TestLegalEntity(TransactionCase):
         # Dos hermanas sin la padre: ninguna alcanza las cuentas de la otra.
         self.assertFalse((self.same_vat | sister)._get_filing_company())
         # Nunca se mezclan CUITs, aunque la padre esté seleccionada.
-        self.assertFalse((self.parent | self.other_vat)._get_filing_company())
+        self.assertFalse((self.parent | self.no_vat)._get_filing_company())
 
     def test_get_legal_entity_companies_left_out(self):
         sister = self._create_branch("Sucursal hermana", self.parent, self.PARENT_VAT)
@@ -99,7 +93,7 @@ class TestLegalEntity(TransactionCase):
         self.assertFalse(selected._get_legal_entity_companies_left_out(selectable_only=True))
 
     def test_get_legal_entity_companies_excludes_other_entities(self):
-        for company in (self.no_vat, self.slash_vat, self.other_vat):
+        for company in (self.no_vat, self.slash_vat):
             self.assertEqual(company._get_legal_entity_companies(), company)
 
     def test_vat_cannot_reappear_after_a_break_in_the_chain(self):
@@ -114,13 +108,6 @@ class TestLegalEntity(TransactionCase):
     def test_vat_cannot_reappear_below_a_break_declared_with_a_slash(self):
         with self.assertRaises(ValidationError):
             self._create_branch("Nieta que revive el CUIT", self.slash_vat, self.PARENT_VAT)
-
-    def test_the_clash_is_also_detected_when_it_is_created_from_above(self):
-        """Se puede romper editando el CUIT de arriba, no solo creando abajo."""
-        grandchild = self._create_branch("Nieta con CUIT propio", self.no_vat, self.OTHER_VAT)
-        self.assertEqual(grandchild.legal_entity_root_id, grandchild)
-        with self.assertRaises(ValidationError):
-            self.parent.vat = self.OTHER_VAT
 
     def test_a_branch_cannot_be_moved_at_all(self):
         """Por qué el constraint solo tiene que cubrir el create y la edición del CUIT.
@@ -155,7 +142,6 @@ class TestLegalEntityCompanyCheck(TransactionCase):
     """
 
     PARENT_VAT = "30111111118"
-    OTHER_VAT = "30222222226"
 
     @classmethod
     def setUpClass(cls):
@@ -165,9 +151,7 @@ class TestLegalEntityCompanyCheck(TransactionCase):
         cls.same_entity = Company.create(
             {"name": "Sucursal mismo CUIT", "parent_id": cls.parent.id, "vat": cls.PARENT_VAT}
         )
-        cls.other_entity = Company.create(
-            {"name": "Sucursal otro CUIT", "parent_id": cls.parent.id, "vat": cls.OTHER_VAT}
-        )
+        cls.other_entity = Company.create({"name": "Auxiliar sin CUIT", "parent_id": cls.parent.id, "vat": False})
         # The legal entity is the boundary when the tree blocks reconciliation between
         # legal entities (or always); without the block the whole tree is accepted.
         cls.parent.block_intercompany_conciliation = "other_legal_entity"
@@ -198,12 +182,12 @@ class TestLegalEntityCompanyCheck(TransactionCase):
         )
 
     def test_another_legal_entity_is_not_accepted(self):
-        """La garantía que se conserva: la sucursal con otro CUIT queda afuera."""
+        """La garantía que se conserva: la auxiliar queda afuera."""
         self.assertEqual(self._accepted_company_ids(self.other_entity), {self.other_entity.id})
         self.assertNotIn(self.other_entity.id, self._accepted_company_ids(self.parent))
 
     def test_the_whole_tree_is_accepted_without_the_block(self):
-        """Sin bloqueo de conciliación entre compañías, entra también la sucursal con otro CUIT."""
+        """Sin bloqueo de conciliación entre compañías, entra también la auxiliar."""
         self.parent.block_intercompany_conciliation = "none"
         tree = {self.parent.id, self.same_entity.id, self.other_entity.id}
         self.assertEqual(self._accepted_company_ids(self.other_entity), tree)
