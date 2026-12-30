@@ -6,8 +6,8 @@ msgid ""
 msgstr ""
 "Project-Id-Version: Odoo Server 20.0+e\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-10-26 12:09+0000\n"
-"PO-Revision-Date: 2026-10-26 12:09+0000\n"
+"POT-Creation-Date: 2026-11-26 14:53+0000\n"
+"PO-Revision-Date: 2026-11-26 14:53+0000\n"
 "Last-Translator: \n"
 "Language-Team: \n"
 "MIME-Version: 1.0\n"
@@ -103,9 +103,18 @@ msgstr ""
 #. module: account_journal_security
 #: model_terms:ir.ui.view,arch_db:account_journal_security.view_journal_security_account_journal_form
 msgid ""
-"<b>IMPORTANTE:</b> Los usuarios que no estén en la lista no podrán ver "
-"facturas, pagos, asientos, apuntes contables ni ninguna información "
-"relacionada a este diario en el sistema."
+"<b>IMPORTANT:</b> Users not in the list will not be able to see invoices, "
+"payments, entries, journal items or any information related to this journal."
+msgstr ""
+
+#. module: account_journal_security
+#: model:ir.model.fields,field_description:account_journal_security.field_res_users__modification_journal_ids
+msgid "Allowed Journals (Modification Restriction)"
+msgstr ""
+
+#. module: account_journal_security
+#: model:ir.model.fields,field_description:account_journal_security.field_res_users__journal_ids
+msgid "Allowed Journals (Total Restriction)"
 msgstr ""
 
 #. module: account_journal_security
@@ -149,6 +158,13 @@ msgid "Journal"
 msgstr ""
 
 #. module: account_journal_security
+#. odoo-python
+#: code:addons/account_journal_security/models/account_journal.py:0
+msgid ""
+"Journal %(journal)s can not have both total and modification restrictions."
+msgstr ""
+
+#. module: account_journal_security
 #: model:ir.model,name:account_journal_security.model_account_move
 msgid "Journal Entry"
 msgstr ""
@@ -160,12 +176,14 @@ msgstr ""
 
 #. module: account_journal_security
 #: model:ir.model.fields.selection,name:account_journal_security.selection__account_journal__journal_restriction__modification
-msgid "Modificacion"
+msgid "Modification"
 msgstr ""
 
 #. module: account_journal_security
-#: model:ir.model.fields,field_description:account_journal_security.field_res_users__modification_journal_ids
-msgid "Modification Journals"
+#: model:ir.model.fields,help:account_journal_security.field_res_users__modification_journal_ids
+msgid ""
+"Modification restricted journals this user can create, edit or delete "
+"records in."
 msgstr ""
 
 #. module: account_journal_security
@@ -175,23 +193,7 @@ msgstr ""
 
 #. module: account_journal_security
 #: model:ir.model.fields.selection,name:account_journal_security.selection__account_journal__journal_restriction__none
-msgid "Ninguna"
-msgstr ""
-
-#. module: account_journal_security
-#. odoo-python
-#: code:addons/account_journal_security/models/account_journal.py:0
-msgid ""
-"No puede restringir el diario \"%s\" a usuarios sin inclurise a usted mismo "
-"ya que dejaria de ver este diario"
-msgstr ""
-
-#. module: account_journal_security
-#. odoo-python
-#: code:addons/account_journal_security/models/account_journal.py:0
-msgid ""
-"No puede setear valores en \"Totalmente restricto a:\" y \"Modificaciones "
-"restrictas a:\" simultaneamente. Las opciones son excluyentes!"
+msgid "None"
 msgstr ""
 
 #. module: account_journal_security
@@ -210,18 +212,13 @@ msgid "Restrict the use of certain journals to certain users"
 msgstr ""
 
 #. module: account_journal_security
-#: model:ir.model.fields,field_description:account_journal_security.field_res_users__journal_ids
-msgid "Restricted Journals (TOTAL)"
-msgstr ""
-
-#. module: account_journal_security
 #: model_terms:ir.ui.view,arch_db:account_journal_security.view_journal_security_account_journal_form
-msgid "Restringir a Usuarios"
+msgid "Restrict to Users"
 msgstr ""
 
 #. module: account_journal_security
 #: model:ir.model.fields,field_description:account_journal_security.field_account_journal__journal_restriction
-msgid "Tipo de Restriccion"
+msgid "Restriction Type"
 msgstr ""
 
 #. module: account_journal_security
@@ -235,6 +232,17 @@ msgid "Totally allowed to"
 msgstr ""
 
 #. module: account_journal_security
+#: model:ir.model.fields,help:account_journal_security.field_res_users__journal_ids
+msgid "Totally restricted journals this user can see and use."
+msgstr ""
+
+#. module: account_journal_security
 #: model:ir.model,name:account_journal_security.model_res_users
 msgid "User"
+msgstr ""
+
+#. module: account_journal_security
+#. odoo-python
+#: code:addons/account_journal_security/models/account_journal.py:0
+msgid "You can not restrict journal %(journal)s without including yourself."
 msgstr ""

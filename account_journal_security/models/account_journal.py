@@ -2,7 +2,7 @@
 # For copyright and license notices, see __manifest__.py file in module root
 # directory
 ##############################################################################
-from odoo import SUPERUSER_ID, _, api, fields, models
+from odoo import SUPERUSER_ID, Command, _, api, fields, models
 from odoo.exceptions import ValidationError
 from odoo.fields import Domain
 
@@ -37,9 +37,10 @@ class AccountJournal(models.Model):
     )
 
     journal_restriction = fields.Selection(
-        [("none", "Ninguna"), ("modification", "Modificacion"), ("total", "Total")],
-        string="Tipo de Restriccion",
+        [("none", "None"), ("modification", "Modification"), ("total", "Total")],
+        string="Restriction Type",
         compute="_compute_journal_restriction",
+        inverse="_inverse_journal_restriction",
         readonly=False,
     )
 
@@ -53,57 +54,51 @@ class AccountJournal(models.Model):
             else:
                 rec.journal_restriction = "none"
 
-    @api.constrains("user_ids")
-    def check_restrict_users(self):
-        self._check_journal_users_restriction("user_ids")
+    def _inverse_journal_restriction(self):
+        # One write per journal: moving users in two steps trips the exclusivity check
+        for rec in self:
+            if rec.journal_restriction == "none":
+                vals = {"user_ids": [Command.clear()], "modification_user_ids": [Command.clear()]}
+            elif rec.journal_restriction == "total" and rec.modification_user_ids:
+                vals = {
+                    "user_ids": [Command.set(rec.modification_user_ids.ids)],
+                    "modification_user_ids": [Command.clear()],
+                }
+            elif rec.journal_restriction == "modification" and rec.user_ids:
+                vals = {
+                    "modification_user_ids": [Command.set(rec.user_ids.ids)],
+                    "user_ids": [Command.clear()],
+                }
+            else:
+                continue
+            rec.write(vals)
 
-    @api.constrains("modification_user_ids")
-    def check_modification_users(self):
-        self._check_journal_users_restriction("modification_user_ids")
-
-    def _check_journal_users_restriction(self, field):
-        """
-        Este check parece ser necesario solo por un bug de odoo que no
-        controlaria los campos m2m
-        """
-        # esto es porque las ir rules tienen un cache que no permite
-        # que el cambio aplique en el momento
+    @api.constrains("user_ids", "modification_user_ids")
+    def _check_journal_users_restriction(self):
+        # Access domains are cached per user: drop them so the change applies now
         self.env.flush_all()
         self.env.transaction.invalidate_ormcache()
         self.env.transaction.invalidate_access_cache()
-
-        # FIXME: Con el onchange de journal_restriction esto
-        # ya no debería ocurrir.
-        if self.modification_user_ids and self.user_ids:
-            raise ValidationError(
-                _(
-                    'No puede setear valores en "Totalmente restricto a:" y '
-                    '"Modificaciones restrictas a:" simultaneamente. Las opciones '
-                    "son excluyentes!"
-                )
-            )
-
-        # con sudo porque ya no los ve si no se asigno
         env_user = self.env.user
-        if env_user.id == SUPERUSER_ID:
-            # if superadmin no need to check
-            return True
+        # sudo: the user may no longer see the journal
         for rec in self.sudo():
-            journal_users = rec[field]
-            # journal_users = rec.user_ids
+            if rec.user_ids and rec.modification_user_ids:
+                raise ValidationError(
+                    _(
+                        "Journal %(journal)s can not have both total and modification restrictions.",
+                        journal=rec.name,
+                    )
+                )
+            if env_user.id == SUPERUSER_ID:
+                continue
+            journal_users = rec.user_ids or rec.modification_user_ids
             if journal_users and env_user not in journal_users:
                 raise ValidationError(
                     _(
-                        'No puede restringir el diario "%s" a usuarios sin '
-                        "inclurise a usted mismo ya que dejaria de ver este "
-                        "diario"
+                        "You can not restrict journal %(journal)s without including yourself.",
+                        journal=rec.name,
                     )
-                    % (rec.name)
                 )
-        # necesitamos limpiar este cache para que no deje de verlo
-        self.env.flush_all()
-        self.env.transaction.invalidate_ormcache()
-        self.env.transaction.invalidate_access_cache()
 
     @api.model
     def _search(self, domain, offset=0, limit=None, order=None, **kwargs):
@@ -113,53 +108,15 @@ class AccountJournal(models.Model):
         permiso ya que si no pueden ver los diarios termina dando errores en
         cualquier lugar que se use un campo related a algo del diario
         """
-        # Ensure domain is a Domain object
-        domain = Domain(domain)
-        user = self.env.user
-        # Agregamos el with_user ya que por alguna razon llega con sudo y nos da un falso positivo indicando
-        # que el usuario es super usuario. De esta forma nos aseguramos verdaderamente si lo es.
-        if not self.with_user(user.id).env.is_superuser():
-            # Traemos los diarios donde el usuario ESTA habilitado. Lo consultamos por SQL sobre las tablas
-            # de relacion (en vez de user.journal_ids / user.modification_journal_ids) para no depender de
-            # las ir.rules de account.journal al resolver los m2m del usuario.
-            self.env.cr.execute(
-                """
-                    SELECT journal_id
-                    FROM journal_security_journal_modification_users
-                    WHERE user_id = %s
-                """,
-                (user.id,),
+        # journal_security: available journals on payments; limit=1: default journal on create.
+        # Applies under sudo too, because core computes those journals with sudo.
+        if self.env.uid != SUPERUSER_ID and (self.env.context.get("journal_security") or limit == 1):
+            uid = self.env.uid
+            domain = (
+                Domain(domain)
+                & (Domain("user_ids", "=", False) | Domain("user_ids", "in", [uid]))
+                & (Domain("modification_user_ids", "=", False) | Domain("modification_user_ids", "in", [uid]))
             )
-            # modification allowed journals. the other users can only see the journal items but not write or create
-            user_modification_journal_ids = [r[0] for r in self.env.cr.fetchall()]
-            self.env.cr.execute(
-                """
-                    SELECT journal_id
-                    FROM journal_security_journal_users
-                    WHERE user_id = %s
-                """,
-                (user.id,),
-            )
-            # totally allowed journals. the other users can not see the journal items and cannot write or create
-            user_journal_ids = [r[0] for r in self.env.cr.fetchall()]
-            # journals where the user is allowed to write or create
-            journal_ids = user_journal_ids + user_modification_journal_ids
-            # Aca es para el search del compute available journals
-            if self.env.context.get("journal_security", False):
-                # Diarios sin restriccion de modificacion o donde el usuario esta habilitado a modificar
-                domain += ["|", ("modification_user_ids", "=", False), ("id", "in", user_modification_journal_ids)]
-                # Diarios sin restriccion total o donde el usuario esta habilitado
-                domain += ["|", ("user_ids", "=", False), ("id", "in", user_journal_ids)]
-            # aca es para cuando se hace el create que toma un primer diario que encuentra.
-            if limit == 1:
-                # Agregamos el domain de los journals donde el usuario tiene permisos
-                domain += [
-                    "|",
-                    "&",
-                    ("user_ids", "=", False),
-                    ("modification_user_ids", "=", False),
-                    ("id", "in", journal_ids),
-                ]
         return super()._search(domain, offset, limit, order, **kwargs)
 
     @api.onchange("journal_restriction")
