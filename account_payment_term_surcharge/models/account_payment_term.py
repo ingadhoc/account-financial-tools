@@ -21,12 +21,15 @@ class AccountPaymentTerm(models.Model):
                 if rec.company_id:  # Verificar para una compañía específica
                     company = rec.company_id
                     # Devuelve False si falta el producto de recargo
-                    self.show_surcharge_warning = bool(company.payment_term_surcharge_product_id)
+                    rec.show_surcharge_warning = bool(
+                        company._get_payment_term_surcharge_company().payment_term_surcharge_product_id
+                    )
                 else:  # Verificar todas las compañías si company_id es False
                     all_companies = self.env["res.company"].search([])
                     # Devuelve False si alguna compañía no tiene configurado el producto de recargo
                     rec.show_surcharge_warning = all(
-                        company.payment_term_surcharge_product_id for company in all_companies
+                        company._get_payment_term_surcharge_company().payment_term_surcharge_product_id
+                        for company in all_companies
                     )
             else:
                 rec.show_surcharge_warning = True
