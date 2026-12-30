@@ -11,7 +11,7 @@ class AccountPartialReconcile(models.Model):
         exchange_move = False
         if (
             self.exchange_move_id
-            and self.company_id.exchange_difference_product
+            and any(company._get_exchange_difference_product() for company in self.company_id)
             and not self.exchange_move_id.exchange_reversal_id
         ):
             exchange_move = self.exchange_move_id
