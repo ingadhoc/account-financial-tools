@@ -29,7 +29,7 @@ class TestSegmentedAnalytics(TransactionCase):
 
     def test_segmented_project_accounts(self):
         """Given a project with segmentation, when it is created, disabled and enabled again,
-        then it gets one Hours and one Materials account, loses them and gets the same ones back."""
+        then it gets one Hours and one Materials account, loses them and gets brand new ones."""
         hours = self.project._get_hours_analytic_account()
         materials = self.project._get_materials_analytic_account()
         with self.subTest("creating the project builds both plans and one account per plan"):
@@ -42,12 +42,51 @@ class TestSegmentedAnalytics(TransactionCase):
             self.project.use_segmented_analytics = False
             self.assertFalse(self.project[self.hours_fname])
             self.assertFalse(self.project[self.materials_fname])
-        with self.subTest("enabling it again reuses the accounts instead of creating new ones"):
+        with self.subTest("enabling it again gets its own accounts, it does not reuse the old ones"):
             self.project.use_segmented_analytics = True
-            self.assertEqual(self.project[self.hours_fname], hours)
-            self.assertEqual(self.project[self.materials_fname], materials)
-            self.assertEqual(self._account_count("Segmented - Horas"), 1)
-            self.assertEqual(self._account_count("Segmented - Materiales"), 1)
+            self.assertNotEqual(self.project[self.hours_fname], hours)
+            self.assertNotEqual(self.project[self.materials_fname], materials)
+            # the accounts are no longer looked up by name, so each round leaves its own behind
+            self.assertEqual(self._account_count("Segmented - Horas"), 2)
+            self.assertEqual(self._account_count("Segmented - Materiales"), 2)
+
+    def test_segmented_project_exposes_only_its_project_account(self):
+        """What the standard copies to sales, invoices, purchases and expenses is the
+        project account alone: Hours and Materials stay on the project."""
+        self.assertTrue(self.project[self.hours_fname])
+        self.assertTrue(self.project[self.materials_fname])
+        self.assertEqual(self.project._get_analytic_accounts(), self.project.account_id)
+        self.assertEqual(self.project._get_analytic_distribution(), {str(self.project.account_id.id): 100})
+
+    def test_plain_project_keeps_every_account(self):
+        """A project without segmentation keeps exposing every account it carries."""
+        self.plain_project.write(
+            {
+                self.hours_fname: self.project[self.hours_fname].id,
+                self.materials_fname: self.project[self.materials_fname].id,
+            }
+        )
+        self.assertFalse(self.plain_project.use_segmented_analytics)
+        self.assertEqual(
+            self.plain_project._get_analytic_accounts(),
+            self.plain_project.account_id | self.project[self.hours_fname] | self.project[self.materials_fname],
+        )
+
+    def test_projects_with_the_same_name_get_their_own_accounts(self):
+        """Two projects named alike must not share the Hours and Materials accounts."""
+        twin = self.env["project.project"].create({"name": "Segmented", "use_segmented_analytics": True})
+        self.assertTrue(twin[self.hours_fname])
+        self.assertNotEqual(twin[self.hours_fname], self.project[self.hours_fname])
+        self.assertNotEqual(twin[self.materials_fname], self.project[self.materials_fname])
+
+    def test_copy_gets_its_own_accounts(self):
+        """A project born from a template or from a duplicate must not share the accounts
+        of the one it was copied from."""
+        copies = self.project.copy() | self.project.copy()
+        self.assertEqual(copies.mapped("use_segmented_analytics"), [True, True])
+        accounts = copies.mapped(self.hours_fname) | copies.mapped(self.materials_fname)
+        self.assertEqual(len(accounts), 4)
+        self.assertFalse(accounts & (self.project[self.hours_fname] | self.project[self.materials_fname]))
 
     def test_timesheet_goes_to_hours_plan(self):
         """Given a segmented project, when a timesheet is created and edited, then it is pinned to the
