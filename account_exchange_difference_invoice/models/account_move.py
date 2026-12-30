@@ -22,8 +22,9 @@ class AccountMove(models.Model):
         # EXTENDS 'account'
         results = super()._prepare_product_base_line_for_taxes_computation(product_line)
         exchange_invoice = self.filtered(
-            lambda x: x.line_ids.mapped("product_id")
-            and self.env.company.exchange_difference_product.id in x.line_ids.mapped("product_id").ids
+            lambda x: x.company_id
+            and x.line_ids.product_id
+            and x.company_id._get_exchange_difference_product() & x.line_ids.product_id
         )
         if exchange_invoice:
             results["special_mode"] = "total_included"

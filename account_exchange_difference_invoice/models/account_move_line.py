@@ -39,7 +39,8 @@ class AccountMoveLine(models.Model):
                 rec.exchange_info += f"Reverses: {', '.join(rec.move_id.exchange_reversed_move_ids.mapped('name'))}"
 
     def _compute_totals(self):
-        exchange_invoices = self.filtered(lambda x: x.product_id == self.env.company.exchange_difference_product)
+        products = {company: company._get_exchange_difference_product() for company in self.company_id}
+        exchange_invoices = self.filtered(lambda x: x.product_id and x.product_id == products.get(x.company_id))
         normal_lines = self - exchange_invoices
 
         if exchange_invoices:

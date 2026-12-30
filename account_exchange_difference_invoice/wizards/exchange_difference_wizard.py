@@ -33,7 +33,10 @@ class ExchangeDifferenceWizard(models.TransientModel):
     @api.model
     def default_get(self, fields):
         res = super().default_get(fields)
-        if not self.env.company.exchange_difference_product:
+        company = self.env["account.move.line"].browse(self.env.context.get("move_line_ids")).company_id
+        if len(company) != 1:
+            company = self.env.company
+        if not company._get_exchange_difference_product():
             raise UserError(
                 _(
                     "To use this functionality, you must configure a product for exchange differences in the company settings."
@@ -118,9 +121,12 @@ class ExchangeDifferenceWizardLine(models.TransientModel):
         }
 
         for rec in self:
-            rec_account = rec.with_company(rec.wizard_id.company_id)._get_receivable_account()
-            move = self.env["account.move"].create(
-                rec._prepare_reversal(self.env.company.currency_exchange_journal_id, rec_account)
+            company = rec.wizard_id.company_id
+            rec_account = rec.with_company(company)._get_receivable_account()
+            move = (
+                self.env["account.move"]
+                .with_company(company)
+                .create(rec._prepare_reversal(company.currency_exchange_journal_id, rec_account))
             )
 
             exch_moves = partner_to_moves.get(rec.partner_id.id, self.env["account.move"])
@@ -152,7 +158,7 @@ class ExchangeDifferenceWizardLine(models.TransientModel):
             # Mandamos un mensaje a los pagos relacionados con la diferencia de cambio
             # para que quede constancia de la conciliación con la nota de débito/crédito
             am_id = amls.filtered(lambda x: x.partner_id == rec.partner_id).mapped("move_id.id")
-            partial_reconcile = self.env["account.partial.reconcile"].search([("exchange_move_id.id", "=", am_id)])
+            partial_reconcile = self.env["account.partial.reconcile"].search([("exchange_move_id", "in", am_id)])
             related_payments = (
                 (partial_reconcile.mapped("debit_move_id") + partial_reconcile.mapped("credit_move_id"))
                 .filtered(lambda l: l.move_type == "entry")
@@ -213,6 +219,7 @@ class ExchangeDifferenceWizardLine(models.TransientModel):
         return {
             "move_type": "entry",
             "name": "/",  # do not trigger the compute name before posting as it will most likely be posted immediately after
+            "company_id": company.id,
             "journal_id": journal.id,
             "line_ids": [(0, 0, vals) for vals in line_vals],
         }
@@ -245,7 +252,7 @@ class ExchangeDifferenceWizardLine(models.TransientModel):
         """
         self.ensure_one()
 
-        product = self.env.company.exchange_difference_product
+        product = self.wizard_id.company_id._get_exchange_difference_product()
         partner = self.partner_id
 
         # Si no hay líneas de factura, retornamos una única línea con el balance total
@@ -361,7 +368,7 @@ class ExchangeDifferenceWizardLine(models.TransientModel):
         invoice_line_vals = []
         for exchange_move in exch_moves:
             partial_reconcile = self.env["account.partial.reconcile"].search(
-                [("exchange_move_id", "=", exchange_move.ids)]
+                [("exchange_move_id", "in", exchange_move.ids)]
             )
             invoice_lines = (
                 (partial_reconcile.debit_move_id + partial_reconcile.credit_move_id)
