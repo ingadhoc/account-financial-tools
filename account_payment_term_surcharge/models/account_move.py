@@ -67,7 +67,8 @@ class AccountMove(models.Model):
 
     def create_surcharge_invoice(self, surcharge):
         self.ensure_one()
-        product = self.company_id.payment_term_surcharge_product_id
+        settings_company = self.company_id._get_payment_term_surcharge_company()
+        product = settings_company.payment_term_surcharge_product_id
         if not product:
             raise UserError(
                 "Atención, debes configurar un producto por defecto para que aplique a la hora de crear las facturas de recargo"
@@ -89,7 +90,7 @@ class AccountMove(models.Model):
         debit_note.surcharge_id = surcharge
         debit_note.narration = product.name + ".\n" + self.prepare_info(surcharge_date, debt, surcharge_percent)
         self._add_surcharge_line(debit_note, product, debt, surcharge_date, surcharge_percent)
-        if self.company_id.payment_term_surcharge_invoice_auto_post:
+        if settings_company.payment_term_surcharge_invoice_auto_post:
             try:
                 debit_note.action_post()
             except Exception as exp:
@@ -126,7 +127,7 @@ class AccountMove(models.Model):
         A surcharge is charged when a debit note of the invoice was created for it, in any state."""
         self.ensure_one()
         debit_notes = self.debit_note_ids
-        product = self.company_id.payment_term_surcharge_product_id
+        product = self.company_id._get_payment_term_surcharge_company().payment_term_surcharge_product_id
         # Surcharge debit notes created before surcharge_id existed may have another date than their rule
         # (e.g. changed when posted), so each one covers the earliest rule not charged yet
         legacy_count = len(
