@@ -234,6 +234,8 @@ class ResCompanyInterest(models.Model):
     def _get_move_line_domains(self):
         self.ensure_one()
         move_line_domain = [
+            # branches share the accounts of their parent
+            ("company_id", "=", self.company_id.id),
             ("account_id", "in", self.receivable_account_ids.ids),
             ("partner_id.active", "=", True),
             ("parent_state", "=", "posted"),
@@ -310,12 +312,10 @@ class ResCompanyInterest(models.Model):
             + [("amount_residual", ">", 0), ("date_maturity", ">=", from_date), ("date_maturity", "<", to_date)]
         )
         for partner, amls in last_period_lines.grouped("partner_id").items():
-            for move, lines in amls.grouped("move_id").items():
-                due_date = move.invoice_date_due or lines[:1].date_maturity
-                if not due_date:
-                    continue
-                days = max((to_date - due_date).days, 0)
-                residual_amount = move.amount_residual
+            # each installment accrues from its own due date, in company currency
+            for (move, due_date), lines in amls.grouped(lambda line: (line.move_id, line.date_maturity)).items():
+                days = (to_date - due_date).days
+                residual_amount = sum(lines.mapped("amount_residual"))
                 interest = residual_amount * days * (self._calculate_rate() / interest_rate[self.rule_type])
                 detail = _(
                     "Invoice %(invoice_name)s: Due %(due_date)s | Residual %(residual)s x %(days)s days -> Interest: %(interest)s"
@@ -333,6 +333,7 @@ class ResCompanyInterest(models.Model):
             partial_domain = [
                 # lo dejamos para NTH
                 # debit_move_id. safe eval domain
+                ("debit_move_id.company_id", "=", self.company_id.id),
                 ("debit_move_id.partner_id.active", "=", True),
                 ("debit_move_id.parent_state", "=", "posted"),
                 ("debit_move_id.account_id", "in", self.receivable_account_ids.ids),
@@ -399,7 +400,12 @@ class ResCompanyInterest(models.Model):
         if not journal.active or self.receivable_account_ids != journal.default_account_id:
             journal = (
                 self.env["account.journal"].search(
-                    [("default_account_id", "in", self.receivable_account_ids.ids), ("active", "=", True)], limit=1
+                    [
+                        *self.env["account.journal"]._check_company_domain(self.company_id),
+                        ("default_account_id", "in", self.receivable_account_ids.ids),
+                        ("active", "=", True),
+                    ],
+                    limit=1,
                 )
                 or journal
             )
@@ -509,7 +515,7 @@ class ResCompanyInterest(models.Model):
 
         comment = self._prepare_info(to_date)
         fpos = partner.property_account_position_id
-        taxes = self.interest_product_id.taxes_id.filtered(lambda r: r.company_id == self.company_id)
+        taxes = self.interest_product_id.taxes_id._filter_taxes_by_company(self.company_id)
         tax_id = fpos.map_tax(taxes)
         invoice_vals = {
             "move_type": "out_invoice",

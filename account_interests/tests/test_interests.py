@@ -45,7 +45,7 @@ class TestAccountInterests(AccountTestInvoicingCommon):
         # the model commits between batches, which the test cursor forbids
         self.patch(self.env.cr, "commit", lambda: None)
 
-    def _create_invoice(self, partner, due_date, amount=1000.0):
+    def _create_invoice(self, partner, due_date, amount=1000.0, **kwargs):
         move = self.env["account.move"].create(
             {
                 "move_type": "out_invoice",
@@ -55,6 +55,7 @@ class TestAccountInterests(AccountTestInvoicingCommon):
                 "invoice_line_ids": [
                     Command.create({"name": "Line", "quantity": 1, "price_unit": amount, "tax_ids": [Command.clear()]})
                 ],
+                **kwargs,
             }
         )
         move.action_post()
@@ -161,3 +162,62 @@ class TestAccountInterests(AccountTestInvoicingCommon):
         # the error is only logged: both invoices stay in draft and the run continues
         for partner in (self.partner_1, self.partner_2):
             self.assertEqual(self._interest_invoices(partner).state, "draft")
+
+    def test_10_last_period_foreign_currency(self):
+        # the rate is 2 units per company currency unit: 1000 is worth 500
+        currency = self.setup_other_currency("EUR", rates=[(self.from_date - relativedelta(days=60), 2.0)])
+        self._create_invoice(self.partner_1, self.to_date - relativedelta(days=10), currency_id=currency.id)
+        values = self.rule._calculate_debts(self.from_date, self.to_date)[self.partner_1]["values"]
+        self.assertAlmostEqual(values["Deuda último periodo"], 50.0)
+
+    def test_11_last_period_installments(self):
+        # 50% due 10 days ago and 50% due in 20 days: only the first one accrues
+        term = self.env["account.payment.term"].create(
+            {
+                "name": "Two installments",
+                "line_ids": [
+                    Command.create({"value": "percent", "value_amount": 50, "nb_days": 0}),
+                    Command.create({"value": "percent", "value_amount": 50, "nb_days": 30}),
+                ],
+            }
+        )
+        self._create_invoice(self.partner_1, self.to_date - relativedelta(days=10), invoice_payment_term_id=term.id)
+        values = self.rule._calculate_debts(self.from_date, self.to_date)[self.partner_1]["values"]
+        self.assertAlmostEqual(values["Deuda último periodo"], 50.0)
+
+    def test_12_branch_uses_parent_taxes(self):
+        tax = self.company_data["default_tax_sale"]
+        self.interest_product.taxes_id = tax
+        branch = self.env["res.company"].create({"name": "Branch", "parent_id": self.company.id})
+        rule = self.rule.copy({"company_id": branch.id})
+        vals = rule._prepare_interest_invoice(
+            self.partner_1, {"Deuda último periodo": 100.0}, self.to_date, self.company_data["default_journal_sale"]
+        )
+        self.assertEqual(vals["invoice_line_ids"][0][2]["tax_ids"], [Command.set(tax.ids)])
+
+    def test_13_rule_only_covers_its_company(self):
+        branch = self.env["res.company"].create({"name": "Branch", "parent_id": self.company.id})
+        self.env.cr.precommit.run()  # load the chart of accounts of the branch
+        self.env.user.company_ids |= branch
+        journal = self.env["account.journal"].create(
+            {
+                "name": "Branch sales",
+                "code": "BRSAL",
+                "type": "sale",
+                "company_id": branch.id,
+                "default_account_id": self.company_data["default_account_revenue"].id,
+            }
+        )
+        branch_rule = self.rule.copy({"company_id": branch.id})
+        rules = self.rule | branch_rule
+        rules.late_payment_interest = True
+        due_date = self.to_date - relativedelta(days=10)
+        vals = {"company_id": branch.id, "journal_id": journal.id}
+        self._create_invoice(self.partner_1, due_date, **vals)
+        paid = self._create_invoice(self.partner_2, due_date, **vals)
+        self._pay(paid, self.to_date - relativedelta(days=5))
+
+        self.assertFalse(self.rule._calculate_debts(self.from_date, self.to_date))
+        debt = branch_rule._calculate_debts(self.from_date, self.to_date)
+        self.assertAlmostEqual(debt[self.partner_1]["values"]["Deuda último periodo"], 100.0)
+        self.assertAlmostEqual(debt[self.partner_2]["values"]["Deuda pagos vencidos"], 50.0)
